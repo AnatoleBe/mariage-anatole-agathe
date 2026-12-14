@@ -465,9 +465,52 @@ function download(name, content, type) {
 /* ---------- Budget ---------- */
 const engaged = (e) => num(e.actual) || num(e.estimated);
 
+/* Répartition cible : celle du wedding planner, ou la vôtre si vous l'avez personnalisée */
+const customSplit = () => (S().settings.budgetSplit || []).filter((x) => x && x.name);
 function budgetCatList() {
-  const extra = [...new Set(S().expenses.map((e) => e.cat).filter(Boolean))].filter((n) => !REF.budgetCats.some((c) => c.name === n));
-  return [...REF.budgetCats, ...extra.map((name) => ({ name, pct: 0 }))];
+  const custom = customSplit();
+  const pctOf = (name, def) => { const c = custom.find((x) => x.name === name); return c ? num(c.pct) : custom.length ? 0 : def; };
+  const list = REF.budgetCats.map((c) => ({ name: c.name, pct: pctOf(c.name, c.pct), reco: c.pct }));
+  custom.filter((x) => !list.some((c) => c.name === x.name)).forEach((x) => list.push({ name: x.name, pct: num(x.pct), reco: 0 }));
+  [...new Set(S().expenses.map((e) => e.cat).filter(Boolean))].filter((n) => !list.some((c) => c.name === n))
+    .forEach((name) => list.push({ name, pct: 0, reco: 0 }));
+  return list;
+}
+
+function splitForm() {
+  const cats = budgetCatList(); const total = num(S().settings.budget);
+  const value = {}; cats.forEach((c, i) => { value['p' + i] = c.pct || ''; });
+  openForm({
+    title: 'Répartition du budget',
+    value,
+    fields: [
+      { sep: `Pourcentage du budget par poste${total ? ' (sur ' + money(total) + ')' : ''}` },
+      ...cats.map((c, i) => ({ k: 'p' + i, l: c.name, hint: c.reco ? `conseillé ${c.reco} %` : 'poste ajouté', type: 'inline', unit: '%', step: '0.5' })),
+      { sep: 'Ajouter un poste' },
+      { k: 'newName', l: 'Nom du poste', half: true },
+      { k: 'newPct', l: 'Pourcentage', type: 'number', step: '0.5', half: true },
+    ],
+    onSave: (v) => {
+      const used = new Set(S().expenses.map((e) => e.cat));
+      const split = cats.map((c, i) => ({ name: c.name, pct: num(v['p' + i]) }))
+        .filter((x) => x.pct > 0 || REF.budgetCats.some((c) => c.name === x.name) || used.has(x.name));
+      if (v.newName) split.push({ name: v.newName, pct: num(v.newPct) });
+      Store.setSettings({ budgetSplit: split });
+      const sum = split.reduce((a, x) => a + x.pct, 0);
+      toast(Math.round(sum * 10) / 10 === 100 ? 'Répartition enregistrée ✓' : `Répartition enregistrée — total ${Math.round(sum * 10) / 10} % (au lieu de 100 %)`);
+    },
+    extra: customSplit().length ? { label: '↺ Revenir à la répartition conseillée', fn: () => { Store.setSettings({ budgetSplit: [] }); toast('Répartition conseillée rétablie'); } } : null,
+  });
+  /* Total recalculé pendant la saisie */
+  const form = $('#sheet form');
+  const box = document.createElement('div'); box.className = 'split-total';
+  form.querySelector('.sheet-body').prepend(box);
+  const upd = () => {
+    const sum = Math.round([...form.querySelectorAll('input[name^="p"]'), form.elements.newPct].reduce((a, i) => a + num(i.value), 0) * 10) / 10;
+    box.className = 'split-total ' + (sum === 100 ? 'ok' : 'ko');
+    box.innerHTML = `Total : <b>${sum} %</b>${sum === 100 ? ' ✓' : sum < 100 ? ` — reste ${Math.round((100 - sum) * 10) / 10} % à répartir` : ` — ${Math.round((sum - 100) * 10) / 10} % de trop`}${total ? ` · ${money(total * sum / 100)}` : ''}`;
+  };
+  form.addEventListener('input', upd); upd();
 }
 
 function budgetTotals() {
@@ -501,11 +544,15 @@ function viewBudget() {
 
   let body = '';
   if (tab === 'overview') {
-    body = `<p class="muted small">Comparaison avec la répartition conseillée par un wedding planner.</p><div class="card">` + budgetCatList().map((c) => {
+    const cats = budgetCatList(); const sum = Math.round(cats.reduce((a, c) => a + c.pct, 0) * 10) / 10;
+    body = `<div class="split small split-head"><span class="muted">${customSplit().length ? 'Comparaison avec <b>votre</b> répartition' : 'Comparaison avec la répartition conseillée par un wedding planner'}</span>
+      <button class="link" data-a="edit-split">Modifier</button></div>
+      ${sum !== 100 ? `<p class="warn small">Total de la répartition : ${sum} % — ${sum < 100 ? (100 - sum) + ' % non attribués' : (sum - 100) + ' % de trop'}.</p>` : ''}
+      <div class="card">` + cats.map((c) => {
       const spent = ex.filter((e) => e.cat === c.name).reduce((a, e) => a + engaged(e), 0);
       const reco = total * c.pct / 100;
       if (!spent && !reco) return '';
-      return `<div class="catline"><span>${esc(c.name)}</span><small>${money(spent)}${reco ? ' / ' + money(reco) : ''}</small>${bar(pct(spent, reco || spent), reco && spent > reco ? 'neg thin' : 'thin')}</div>`;
+      return `<div class="catline"><span>${esc(c.name)} <em class="pct">${c.pct ? c.pct + ' %' : ''}</em></span><small>${money(spent)}${reco ? ' / ' + money(reco) : ''}</small>${bar(pct(spent, reco || spent), reco && spent > reco ? 'neg thin' : 'thin')}</div>`;
     }).join('') + '</div>';
   } else if (tab === 'list') {
     const groups = {};
@@ -910,6 +957,8 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, saveAndN
     switch (f.type) {
       case 'select':
         return `<label class="${cls}">${esc(f.l)}<select name="${f.k}">${f.opts.map(opt).map(([k, l]) => `<option value="${esc(k)}" ${String(v) === String(k) ? 'selected' : ''}>${esc(l || '—')}</option>`).join('')}</select></label>`;
+      case 'inline':
+        return `<label class="inline-f"><span>${esc(f.l)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</span><input name="${f.k}" type="number" inputmode="decimal" step="${f.step || 'any'}" value="${esc(v)}"><em>${esc(f.unit || '')}</em></label>`;
       case 'multi':
         return `<label>${esc(f.l)}<select name="${f.k}" multiple size="${Math.max(2, Math.min(6, f.opts.length))}">${f.opts.map(opt).map(([k, l]) => `<option value="${esc(k)}" ${(v || []).includes(k) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><small class="muted">Maintenez pour choisir plusieurs personnes</small></label>`;
       case 'textarea':
@@ -1002,6 +1051,7 @@ const ACTIONS = {
   gf: (d) => { ui.guests.filter = d.v; render(); },
   'export-guests': exportGuests,
   'edit-expense': (d) => expenseForm(find('expenses', d.id)),
+  'edit-split': splitForm,
   bt: (d) => { ui.budget.tab = d.v; render(); },
   'edit-vendor': (d) => vendorForm(find('vendors', d.id)),
   vf: (d) => { ui.vendors.filter = d.v; render(); },

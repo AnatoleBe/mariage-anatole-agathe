@@ -22,6 +22,7 @@ const Store = (() => {
   function normSettings(st) {
     st.palette = toArr(st.palette);
     st.moodboard = toArr(st.moodboard);
+    st.budgetSplit = toArr(st.budgetSplit);
     // chaîne « budget,venues » : une liste vide serait supprimée par Firebase
     if (typeof st.hiddenModules !== 'string') st.hiddenModules = Array.isArray(st.hiddenModules) ? st.hiddenModules.join(',') : '';
     st.familyHidden = Array.isArray(st.familyHidden) ? st.familyHidden.join(',') : typeof st.familyHidden === 'string' ? st.familyHidden : 'budget';

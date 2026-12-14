@@ -254,7 +254,7 @@ const Defaults = {
       ceremonyType: '', ceremonyPlace: '', ceremonyAddr: '', ceremonyTime: '',
       receptionPlace: '', receptionAddr: '', weatherCity: '',
       theme: '', palette: [], moodboard: [], useTheme: true,
-      familyHidden: 'budget', hiddenModules: '',
+      familyHidden: 'budget', hiddenModules: '', budgetSplit: [],
     };
   },
   create() {
