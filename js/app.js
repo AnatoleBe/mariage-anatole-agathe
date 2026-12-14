@@ -91,6 +91,7 @@ const ROUTES = {
 };
 
 function go(route) {
+  if (route !== 'guests') ui.guests.sel = null;
   if (route.startsWith('mod:')) { ui.mod = route.slice(4); route = 'mod'; }
   if (!canSee(route)) route = 'home';
   ui.route = route;
@@ -114,7 +115,7 @@ function render() {
   });
   $('#main').innerHTML = VIEWS[ui.route]();
   const fab = FABS[ui.route];
-  $('#fab').hidden = !fab;
+  $('#fab').hidden = !fab || (ui.route === 'guests' && !!ui.guests.sel);
 }
 
 function renderSync() {
@@ -319,11 +320,13 @@ function guestRow(g) {
   const info = child
     ? [par.length ? 'Enfant de ' + par.map((p) => p.first).join(' & ') : 'Enfant', ageText(g)]
     : [side, kids.length ? `👶 ${kids.length} enfant${kids.length > 1 ? 's' : ''}${kids.some(hasAge) ? ' (' + kids.map((k) => hasAge(k) ? ageText(k) : '?').join(', ') + ')' : ''}` : ''];
-  return `<div class="row ${child ? 'child' : ''}" data-a="edit-guest" data-id="${g.id}">
-    <div class="avatar ${g.side || ''} ${child ? 'kid' : ''}">${child ? '👶' : esc((g.first || '?')[0].toUpperCase())}</div>
+  const sel = ui.guests.sel;
+  const on = sel && sel.has(g.id);
+  return `<div class="row ${child ? 'child' : ''} ${on ? 'selected' : ''}" data-a="${sel ? 'gsel-toggle' : 'edit-guest'}" data-id="${g.id}">
+    ${sel ? `<span class="gcheck ${on ? 'on' : ''}"></span>` : `<div class="avatar ${g.side || ''} ${child ? 'kid' : ''}">${child ? '👶' : esc((g.first || '?')[0].toUpperCase())}</div>`}
     <div class="grow"><b>${esc(guestName(g))}</b>
       <small>${[...info, g.diet && g.diet !== 'Aucun' ? g.diet : '', table ? table.name : ''].filter(Boolean).map(esc).join(' · ')}</small></div>
-    <button class="rsvp ${g.rsvp}" data-a="cycle-rsvp" data-id="${g.id}">${label(REF.rsvp, g.rsvp)}</button></div>`;
+    ${sel ? `<span class="rsvp ${g.rsvp}">${label(REF.rsvp, g.rsvp)}</span>` : `<button class="rsvp ${g.rsvp}" data-a="cycle-rsvp" data-id="${g.id}">${label(REF.rsvp, g.rsvp)}</button>`}</div>`;
 }
 
 function viewGuests() {
@@ -355,6 +358,8 @@ function viewGuests() {
   };
   list.filter((g) => f.filter === 'kids' || !(g.parents || []).some((p) => inList.has(p))).forEach((g) => place(g));
   list.forEach((g) => place(g));
+  ui.guests.visible = list.map((g) => g.id);
+  ui.guests.groupView = Object.fromEntries(Object.entries(groups).map(([k, gs]) => [k, gs.map((g) => g.id)]));
 
   const followUp = {
     std: all.filter((g) => !g.saveDate).length,
@@ -387,15 +392,27 @@ function viewGuests() {
   <div class="filters">
     <select data-c="gside"><option value="">Tous les côtés</option>${sideOptions().map(([k, l]) => `<option value="${k}" ${f.side === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
     <button class="btn ghost sm" data-a="export-guests">Exporter (CSV)</button>
+    ${all.length ? `<button class="btn sm ${f.sel ? '' : 'ghost'}" data-a="gsel-mode">${f.sel ? 'Terminer' : '☑ Sélectionner'}</button>` : ''}
   </div>
-  ${Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0])).map(([gname, gs]) => `<h2 class="h">${esc(gname)} <small>${gs.length}</small></h2><div class="list">${gs.map(guestRow).join('')}</div>`).join('')
+  ${Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0])).map(([gname, gs]) => {
+    const nSel = f.sel ? gs.filter((g) => f.sel.has(g.id)).length : 0;
+    return `<h2 class="h gh">${f.sel ? `<button class="gcheck ${nSel === gs.length ? 'on' : nSel ? 'half' : ''}" data-a="gsel-group" data-g="${esc(gname)}" aria-label="Cocher tout le groupe"></button>` : ''}
+      <span class="gname">${esc(gname)}</span> <small>${gs.length}</small>
+      <button class="link gren" data-a="group-rename" data-g="${esc(gname)}" aria-label="Renommer le groupe">✎</button></h2>
+      <div class="list">${gs.map(guestRow).join('')}</div>`;
+  }).join('')
     || empty(all.length ? 'Aucun invité ne correspond.' : 'Ajoutez vos premiers invités avec le bouton +.')}
+  ${f.sel ? `<div class="selbar">
+    <span><b>${f.sel.size}</b> sélectionné${f.sel.size > 1 ? 's' : ''}</span>
+    <button class="link" data-a="gsel-all">${list.every((g) => f.sel.has(g.id)) && list.length ? 'Tout décocher' : 'Tout cocher'}</button>
+    <button class="btn sm" data-a="gsel-actions" ${f.sel.size ? '' : 'disabled'}>Actions</button>
+  </div>` : ''}
   `;
 }
 
 function guestForm(g, preset = {}) {
   const isNew = !g;
-  g = g || { first: '', last: '', side: 'both', group: ui.lastGroup || '', type: 'Adulte', rsvp: 'pending', events: [...REF.guestEvents.slice(0, 3)], diet: 'Aucun', age: '', parents: [], ...preset };
+  g = g || { first: '', last: '', side: 'both', group: ui.lastGroup || '', type: 'Adulte', rsvp: 'pending', events: [...REF.guestEvents], diet: 'Aucun', age: '', parents: [], ...preset };
   const adults = S().guests.filter((x) => x.id !== g.id && !isChild(x)).sort((a, b) => guestName(a).localeCompare(guestName(b)));
   const save = (v) => {
     const out = { ...g, ...v, seat: v.table === g.table ? g.seat ?? '' : '' };
@@ -405,7 +422,7 @@ function guestForm(g, preset = {}) {
     ui.lastGroup = out.group;
     return Store.upsert('guests', out);
   };
-  const groups = [...new Set(S().guests.map((x) => x.group).filter(Boolean))];
+  const groups = guestGroups();
   openForm({
     title: isNew ? 'Nouvel invité' : guestName(g),
     value: g,
@@ -416,7 +433,7 @@ function guestForm(g, preset = {}) {
       { k: 'type', l: 'Adulte / enfant', type: 'select', opts: REF.guestTypes, half: true },
       { k: 'age', l: 'Âge de l\'enfant (le jour J)', type: 'number', half: true },
       { k: 'parents', l: 'Enfant de (parents invités)', type: 'multi', opts: adults.map((x) => [x.id, guestName(x)]) },
-      { k: 'group', l: 'Groupe / foyer (ex. Famille Martin, Amis fac…)', list: groups },
+      { k: 'group', l: 'Groupe / foyer', type: 'combo', opts: groups, newLabel: '➕ Créer un nouveau groupe…', placeholder: 'Nom du nouveau groupe (ex. Famille Martin)' },
       { k: 'rsvp', l: 'Réponse', type: 'select', opts: REF.rsvp },
       { k: 'events', l: 'Invité à', type: 'checks', opts: REF.guestEvents },
       { k: 'diet', l: 'Régime alimentaire', type: 'select', opts: REF.diets },
@@ -444,6 +461,60 @@ function guestForm(g, preset = {}) {
         setTimeout(() => guestForm(null, { last: p.last, side: p.side, group: p.group, rsvp: p.rsvp, events: p.events, type: 'Enfant', parents: [p.id, ...other] }), 300);
       },
     },
+  });
+}
+
+function guestGroups() {
+  return [...new Set(S().guests.map((x) => x.group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+function renameGroup(name) {
+  const members = S().guests.filter((g) => (g.group || 'Sans groupe') === name);
+  const next = (prompt(`Nouveau nom du groupe « ${name} » (${members.length} invité${members.length > 1 ? 's' : ''}) :`, name === 'Sans groupe' ? '' : name) || '').trim();
+  if (!next || next === name) return;
+  const merge = guestGroups().includes(next) ? ` Il sera fusionné avec le groupe existant « ${next} ».` : '';
+  if (merge && !confirm(`Renommer « ${name} » en « ${next} » ?${merge}`)) return;
+  Store.upsertMany('guests', members.map((g) => ({ ...g, group: next })));
+  toast(`Groupe renommé en « ${next} »`);
+}
+
+const BULK_ACTIONS = [
+  ['std1', '✉️ Save-the-date envoyé'], ['std0', '✉️ Save-the-date pas encore envoyé'],
+  ['inv1', '💌 Faire-part envoyé'], ['inv0', '💌 Faire-part pas encore envoyé'],
+  ['evAdd', '📅 Inviter à un événement…'], ['evDel', '📅 Retirer d\'un événement…'],
+  ['rsvp', '✅ Changer la réponse…'], ['group', '👥 Changer de groupe…'], ['side', '↔️ Changer de côté…'],
+  ['thx1', '🙏 Remerciement envoyé'], ['del', '🗑️ Supprimer les invités sélectionnés'],
+];
+
+function bulkGuests() {
+  const ids = [...ui.guests.sel];
+  const n = ids.length;
+  const apply = (fn, msg) => {
+    const items = ids.map((id) => find('guests', id)).filter(Boolean).map((g) => fn({ ...g }));
+    Store.upsertMany('guests', items);
+    toast(`${msg} · ${items.length} invité${items.length > 1 ? 's' : ''}`);
+  };
+  const pick = (title, options, fn) => openChoice({ title, options, dots: false, onPick: fn });
+  pick(`${n} invité${n > 1 ? 's' : ''} sélectionné${n > 1 ? 's' : ''}`, BULK_ACTIONS, (k) => {
+    if (k === 'std1') apply((g) => ({ ...g, saveDate: true }), 'Save-the-date envoyé');
+    if (k === 'std0') apply((g) => ({ ...g, saveDate: false }), 'Save-the-date à envoyer');
+    if (k === 'inv1') apply((g) => ({ ...g, invitation: true }), 'Faire-part envoyé');
+    if (k === 'inv0') apply((g) => ({ ...g, invitation: false }), 'Faire-part à envoyer');
+    if (k === 'thx1') apply((g) => ({ ...g, thanks: true }), 'Remerciement envoyé');
+    if (k === 'evAdd') pick('Inviter à…', REF.guestEvents.map((e) => [e, e]), (e) => apply((g) => ({ ...g, events: [...new Set([...(g.events || []), e])] }), `Invités à : ${e}`));
+    if (k === 'evDel') pick('Retirer de…', REF.guestEvents.map((e) => [e, e]), (e) => apply((g) => ({ ...g, events: (g.events || []).filter((x) => x !== e) }), `Retirés de : ${e}`));
+    if (k === 'rsvp') pick('Réponse', REF.rsvp, (r) => apply((g) => ({ ...g, rsvp: r }), `Réponse : ${label(REF.rsvp, r)}`));
+    if (k === 'side') pick('Côté', sideOptions(), (sd) => apply((g) => ({ ...g, side: sd }), 'Côté modifié'));
+    if (k === 'group') {
+      pick('Changer de groupe', [...guestGroups().map((x) => [x, x]), ['__new', '➕ Créer un nouveau groupe…'], ['__none', '— Aucun groupe —']], (grp) => {
+        const name = grp === '__new' ? (prompt('Nom du nouveau groupe :') || '').trim() : grp === '__none' ? '' : grp;
+        if (grp === '__new' && !name) return;
+        apply((g) => ({ ...g, group: name }), name ? `Groupe : ${name}` : 'Groupe retiré');
+      });
+    }
+    if (k === 'del' && confirm(`Supprimer définitivement ${n} invité${n > 1 ? 's' : ''} ?`)) {
+      Store.removeMany('guests', ids); ui.guests.sel = new Set(); render(); toast(`${n} invité${n > 1 ? 's' : ''} supprimé${n > 1 ? 's' : ''}`);
+    }
   });
 }
 
@@ -949,6 +1020,7 @@ function settingsForm() {
 /* ---------- Moteur de formulaires (bottom sheet) ---------- */
 function openForm({ title, fields, value = {}, onSave, onDelete, extra, saveAndNew, thread }) {
   const sheet = $('#sheet');
+  sheetGen++;
   const opt = (o) => (Array.isArray(o) ? o : [o, o]);
   const field = (f) => {
     if (f.sep) return `<h4 class="sep">${esc(f.sep)}</h4>`;
@@ -959,6 +1031,13 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, saveAndN
         return `<label class="${cls}">${esc(f.l)}<select name="${f.k}">${f.opts.map(opt).map(([k, l]) => `<option value="${esc(k)}" ${String(v) === String(k) ? 'selected' : ''}>${esc(l || '—')}</option>`).join('')}</select></label>`;
       case 'inline':
         return `<label class="inline-f"><span>${esc(f.l)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</span><input name="${f.k}" type="number" inputmode="decimal" step="${f.step || 'any'}" value="${esc(v)}"><em>${esc(f.unit || '')}</em></label>`;
+      case 'combo': {
+        const known = f.opts.includes(v) || !v;
+        return `<label>${esc(f.l)}<select name="${f.k}__sel" data-combo="${f.k}">
+          <option value="">— Aucun —</option>${[...f.opts, ...(known ? [] : [v])].map((o) => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+          <option value="__new">${esc(f.newLabel || 'Nouveau…')}</option></select>
+          <input name="${f.k}" class="combo-new" placeholder="${esc(f.placeholder || '')}" hidden></label>`;
+      }
       case 'multi':
         return `<label>${esc(f.l)}<select name="${f.k}" multiple size="${Math.max(2, Math.min(6, f.opts.length))}">${f.opts.map(opt).map(([k, l]) => `<option value="${esc(k)}" ${(v || []).includes(k) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><small class="muted">Maintenez pour choisir plusieurs personnes</small></label>`;
       case 'textarea':
@@ -994,6 +1073,7 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, saveAndN
     fields.filter((f) => f.k).forEach((f) => {
       if (f.type === 'check') out[f.k] = form.elements[f.k].checked;
       else if (f.type === 'multi') out[f.k] = [...form.elements[f.k].selectedOptions].map((o) => o.value);
+      else if (f.type === 'combo') { const s = form.elements[f.k + '__sel'].value; out[f.k] = s === '__new' ? form.elements[f.k].value.trim() : s; }
       else if (f.type === 'checks') out[f.k] = [...form.querySelectorAll(`input[name="${f.k}"]:checked`)].map((i) => i.value);
       else out[f.k] = form.elements[f.k].value.trim();
     });
@@ -1009,34 +1089,42 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, saveAndN
   sheet.onclick = (e) => {
     if (e.target.closest('[data-close]')) closeSheet();
     else if (e.target.closest('[data-del]')) { if (confirm('Supprimer définitivement ?')) { onDelete(); closeSheet(); } }
-    else if (e.target.closest('[data-extra]')) { if (valid()) { extra.fn(read()); closeSheet(); } }
+    else if (e.target.closest('[data-extra]')) { if (valid()) { const v = read(); closeSheet(); extra.fn(v); } }
     else if (e.target.closest('[data-again]')) { if (valid()) { onSave(read()); toast('Enregistré'); saveAndNew(); } }
     else if (e.target.closest('[data-csend]')) sendComment();
     else if (e.target.closest('[data-cdel]')) { if (confirm('Supprimer ce commentaire ?')) { Store.remove('comments', e.target.closest('[data-cdel]').dataset.cdel); refreshThread(); } }
   };
+  form.addEventListener('change', (e) => {
+    const k = e.target.dataset.combo; if (!k) return;
+    const inp = form.elements[k]; inp.hidden = e.target.value !== '__new';
+    if (!inp.hidden) inp.focus();
+  });
   form.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && e.target.matches('[data-cinput]')) { e.preventDefault(); sendComment(); } };
   if (thread) markSeen(thread);
   const first = form.querySelector('input:not([type=checkbox]),select');
   if (first && !value[fields[0].k]) setTimeout(() => first.focus(), 250);
 }
 
-function openChoice({ title, options, current, onPick }) {
+function openChoice({ title, options, current, onPick, dots = true }) {
   const sheet = $('#sheet');
+  sheetGen++;
   sheet.innerHTML = `<div class="sheet-bg" data-close></div>
     <div class="sheet-panel"><div class="sheet-head"><span class="spacer"></span><h3>${esc(title)}</h3><button class="link" data-close>Fermer</button></div>
-    <div class="choices">${options.map(([k, l]) => `<button class="choice ${k === current ? 'on' : ''}" data-pick="${esc(k)}"><i class="dot st-${k}"></i>${esc(l)}</button>`).join('')}</div></div>`;
+    <div class="choices">${options.map(([k, l]) => `<button class="choice ${k === current ? 'on' : ''}" data-pick="${esc(k)}">${dots ? `<i class="dot st-${k}"></i>` : ''}${esc(l)}</button>`).join('')}</div></div>`;
   sheet.hidden = false;
   requestAnimationFrame(() => sheet.classList.add('open'));
   sheet.onclick = (e) => {
     const p = e.target.closest('[data-pick]');
-    if (p) { onPick(p.dataset.pick); closeSheet(); } else if (e.target.closest('[data-close]')) closeSheet();
+    if (p) { closeSheet(); onPick(p.dataset.pick); } else if (e.target.closest('[data-close]')) closeSheet();
   };
 }
 
+let sheetGen = 0;
 function closeSheet() {
   const sheet = $('#sheet');
+  const gen = sheetGen;
   sheet.classList.remove('open');
-  setTimeout(() => { sheet.hidden = true; sheet.innerHTML = ''; }, 250);
+  setTimeout(() => { if (gen !== sheetGen) return; sheet.hidden = true; sheet.innerHTML = ''; }, 250);
 }
 
 /* ---------- Actions ---------- */
@@ -1049,6 +1137,20 @@ const ACTIONS = {
   'edit-guest': (d) => guestForm(find('guests', d.id)),
   'cycle-rsvp': (d) => { const g = find('guests', d.id); const order = ['pending', 'yes', 'no']; Store.upsert('guests', { ...g, rsvp: order[(order.indexOf(g.rsvp) + 1) % 3] }); },
   gf: (d) => { ui.guests.filter = d.v; render(); },
+  'gsel-mode': () => { ui.guests.sel = ui.guests.sel ? null : new Set(); render(); },
+  'gsel-toggle': (d) => { const s = ui.guests.sel; if (s.has(d.id)) s.delete(d.id); else s.add(d.id); render(); },
+  'gsel-group': (d) => {
+    const ids = ui.guests.groupView[d.g] || []; const s = ui.guests.sel;
+    const all = ids.every((id) => s.has(id));
+    ids.forEach((id) => (all ? s.delete(id) : s.add(id))); render();
+  },
+  'gsel-all': () => {
+    const ids = ui.guests.visible || []; const s = ui.guests.sel;
+    const all = ids.length && ids.every((id) => s.has(id));
+    ids.forEach((id) => (all ? s.delete(id) : s.add(id))); render();
+  },
+  'gsel-actions': () => bulkGuests(),
+  'group-rename': (d) => renameGroup(d.g),
   'export-guests': exportGuests,
   'edit-expense': (d) => expenseForm(find('expenses', d.id)),
   'edit-split': splitForm,

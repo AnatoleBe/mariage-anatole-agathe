@@ -73,6 +73,25 @@ const Store = (() => {
     remote('DELETE', `${col}/${id}`);
   }
 
+  /* Modifications groupées : un seul rafraîchissement de l'écran */
+  function upsertMany(col, items) {
+    items.forEach((item) => {
+      if (!item.id) item.id = uid();
+      const list = state[col];
+      const i = list.findIndex((x) => x.id === item.id);
+      if (i >= 0) list[i] = item; else list.push(item);
+    });
+    persist(); emit(false);
+    items.forEach((item) => remote('PUT', `${col}/${item.id}`, item));
+  }
+
+  function removeMany(col, ids) {
+    const set = new Set(ids);
+    state[col] = state[col].filter((x) => !set.has(x.id));
+    persist(); emit(false);
+    ids.forEach((id) => remote('DELETE', `${col}/${id}`));
+  }
+
   function setSettings(patch) {
     Object.assign(state.settings, patch);
     persist(); emit(false);
@@ -206,6 +225,6 @@ const Store = (() => {
     get status() { return status; },
     get sync() { return sync; },
     onChange: (fn) => listeners.push(fn),
-    upsert, remove, setSettings, replaceAll, configureSync, connect, uploadAll,
+    upsert, remove, upsertMany, removeMany, setSettings, replaceAll, configureSync, connect, uploadAll,
   };
 })();
