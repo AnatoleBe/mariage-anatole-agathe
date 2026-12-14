@@ -25,7 +25,7 @@ function effMonths(t) {
 }
 function periodOf(m) { return REF.periods.find((p) => m >= p.min) || REF.periods[REF.periods.length - 1]; }
 function names() { const s = S().settings; return { p1: s.p1 || 'Partenaire 1', p2: s.p2 || 'Partenaire 2' }; }
-function whoOptions() { const n = names(); return [['both', 'Les deux'], ['p1', n.p1], ['p2', n.p2], ['party', 'Témoins'], ['family', 'Famille']]; }
+function whoOptions() { const n = names(); return [['both', 'Les deux'], ['p1', n.p1], ['p2', n.p2], ['party', 'Témoins'], ['family', 'Famille'], ['parents', 'Parents'], ...S().party.map((p) => ['m:' + p.id, p.name])]; }
 function sideOptions() { const n = names(); return [['p1', 'Côté ' + n.p1], ['p2', 'Côté ' + n.p2], ['both', 'Commun']]; }
 /* ---------- Profils : mariés / famille ---------- */
 const PROFILE_KEY = 'wedding-app-profile-v1';
@@ -194,7 +194,9 @@ function viewHome() {
     <p class="hero-sub">de l'organisation terminée</p>
   </section>
 
+  ${wizardBanner()}
   ${dayBanner()}
+  ${remindersCard()}
   ${weatherCard()}
   ${tip ? `<div class="tip"><b>Le conseil du wedding planner</b><p>${esc(tip.text)}</p></div>` : ''}
 
@@ -207,6 +209,7 @@ function viewHome() {
     ${card('deco', 'Déco', `${decoReady}/${deco.length}`, 'éléments prêts', pct(decoReady, deco.length))}
     ${moduleKpis(card)}
   </div>
+  ${themeProgress()}
 
   ${review.length ? `<h2 class="h">À valider <small>${review.length}</small></h2><div class="list">${review.map(taskRow).join('')}</div>` : ''}
   ${activityFeed()}
@@ -264,12 +267,12 @@ function taskRow(t) {
     ${statusDot(t)}
     <div class="grow"><b>${esc(t.title)}${lock}</b>
       <small>${esc(t.cat)}${due ? ' · ' + (late ? '<span class="late">en retard · </span>' : '') + fdate(due, t.dueDate ? undefined : { month: 'short', year: 'numeric' }) : ''}</small></div>
-    <div class="tags">${st}${who}${commentBadge('tasks:' + t.id)}</div></div>`;
+    <div class="tags">${blockedChip(t)}${st}${who}${subBadge(t)}${commentBadge('tasks:' + t.id)}</div></div>`;
 }
 
 function viewTasks() {
   const f = ui.tasks; const all = V('tasks');
-  const match = (t) => (f.filter === 'open' ? !isDone(t) : f.filter === 'all' ? true : t.status === f.filter);
+  const match = (t) => (f.filter === 'open' ? !isDone(t) : f.filter === 'mine' ? !isDone(t) && isMine(t) : f.filter === 'all' ? true : t.status === f.filter);
   let list = all.filter(match);
   if (f.cat) list = list.filter((t) => t.cat === f.cat);
   if (f.who) list = list.filter((t) => t.who === f.who);
@@ -291,7 +294,7 @@ function viewTasks() {
     ${cats.map((x) => `<div class="catline"><span>${esc(x.c)}</span><small>${x.d}/${x.n}</small>${bar(pct(x.d, x.n), 'thin')}</div>`).join('')}
     </details></div>
   <div class="chips">
-    ${[['open', 'À traiter'], ['doing', 'En cours'], ['waiting', 'En attente'], ['review', 'À valider'], ['done', 'Validées'], ['skip', 'Non concernées'], ['all', 'Toutes']].map(([k, l]) => `<button class="pill ${f.filter === k ? 'on' : ''}" data-a="tf" data-v="${k}">${l}</button>`).join('')}
+    ${[['open', 'À traiter'], ...(me() ? [['mine', '👤 Mes tâches']] : []), ['doing', 'En cours'], ['waiting', 'En attente'], ['review', 'À valider'], ['done', 'Validées'], ['skip', 'Non concernées'], ['all', 'Toutes']].map(([k, l]) => `<button class="pill ${f.filter === k ? 'on' : ''}" data-a="tf" data-v="${k}">${l}</button>`).join('')}
   </div>
   <div class="filters">
     <select data-c="tcat"><option value="">Tous les thèmes</option>${taskCats().map((c) => `<option ${f.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
@@ -318,6 +321,10 @@ function taskForm(t) {
       { k: 'dueDate', l: 'ou date précise', type: 'date', half: true },
       { k: 'vis', l: 'Visible par', type: 'select', opts: REF.visibility },
       { k: 'notes', l: 'Notes', type: 'textarea' },
+      { k: 'subtasks', l: 'Sous-tâches', type: 'checklist' },
+      ...(blockers(t).length ? [{ info: '🔒 Bloquée tant que ces étapes ne sont pas validées : ' + blockers(t).map((x) => x.title).join(' · ') }] : []),
+      { k: 'dependsOn', l: 'Bloquée tant que ces étapes ne sont pas validées (optionnel)', type: 'multi', opts: V('tasks').filter((x) => x.id !== t.id).sort((a, b) => effMonths(b) - effMonths(a)).map((x) => [x.id, x.title]) },
+      ...(t.cat === 'Administratif' ? [{ link: 'https://www.service-public.fr/particuliers/vosdroits/F930', label: '🔗 Démarches officielles du mariage (service-public.fr)' }] : []),
     ],
     onSave: (v) => Store.upsert('tasks', { ...t, ...v, months: num(v.months), done: v.status === 'done' }),
     onDelete: isNew ? null : () => Store.remove('tasks', t.id),
@@ -429,6 +436,7 @@ function viewGuests() {
     <div class="split"><span>Save-the-date à envoyer</span><b>${followUp.std}</b></div>
     <div class="split"><span>Faire-part à envoyer</span><b>${followUp.inv}</b></div>
     <div class="split"><span>Remerciements à envoyer</span><b>${followUp.thanks}</b></div>
+    ${guestLogistics(yes)}
   </details>
   <input class="search" type="search" placeholder="Rechercher un invité ou un groupe…" value="${esc(f.q)}" data-c="gq">
   <div class="chips">
@@ -485,7 +493,15 @@ function guestForm(g, preset = {}) {
       { k: 'group', l: 'Groupe / foyer', type: 'combo', opts: groups, newLabel: '➕ Créer un nouveau groupe…', placeholder: 'Nom du nouveau groupe (ex. Famille Martin)' },
       { k: 'rsvp', l: 'Réponse', type: 'select', opts: REF.rsvp },
       { k: 'events', l: 'Invité à', type: 'checks', opts: REF.guestEvents },
-      { k: 'diet', l: 'Régime alimentaire', type: 'select', opts: REF.diets },
+      { k: 'diet', l: 'Régime alimentaire', type: 'select', opts: REF.diets, half: true },
+      { k: 'meal', l: 'Menu choisi', type: 'select', opts: REF.meals, half: true },
+      { sep: 'Logistique' },
+      { k: 'needsLodging', l: 'Cherche un hébergement', type: 'check' },
+      { k: 'lodging', l: 'Hébergement attribué (lieu, chambre)', half: true },
+      { k: 'shuttle', l: 'Navette', type: 'select', opts: REF.shuttles, half: true },
+      { sep: 'Placement' },
+      { k: 'flags', l: 'Contraintes', type: 'checks', opts: REF.seatFlags },
+      { k: 'with', l: 'À placer avec (même table)', type: 'multi', opts: S().guests.filter((x) => x.id !== g.id).map((x) => [x.id, guestName(x)]) },
       { k: 'table', l: 'Table', type: 'select', opts: [['', '— Non placé —'], ...S().tables.map((t) => [t.id, t.name])] },
       { k: 'avoid', l: 'À éloigner de (incompatibilités)', type: 'multi', opts: S().guests.filter((x) => x.id !== g.id).map((x) => [x.id, guestName(x)]) },
       { k: 'phone', l: 'Téléphone', type: 'tel', half: true },
@@ -600,8 +616,8 @@ function bulkGuests() {
 }
 
 function exportGuests() {
-  const cols = ['Prénom', 'Nom', 'Côté', 'Groupe', 'Conjoint(e)', 'Adulte / enfant', 'Âge', 'Enfant de', 'Réponse', 'Invité à', 'Régime', 'Table', 'Téléphone', 'E-mail', 'Adresse', 'Notes'];
-  const rows = S().guests.map((g) => [g.first, g.last, label(sideOptions(), g.side), g.group, partnerOf(g) ? guestName(partnerOf(g)) : '', g.type, hasAge(g) ? num(g.age) : '', parentsOf(g).map(guestName).join(' & '), label(REF.rsvp, g.rsvp),
+  const cols = ['Prénom', 'Nom', 'Côté', 'Groupe', 'Menu', 'Navette', 'Hébergement', 'Contraintes', 'Conjoint(e)', 'Adulte / enfant', 'Âge', 'Enfant de', 'Réponse', 'Invité à', 'Régime', 'Table', 'Téléphone', 'E-mail', 'Adresse', 'Notes'];
+  const rows = S().guests.map((g) => [g.first, g.last, label(sideOptions(), g.side), g.group, g.meal, g.shuttle, g.lodging || (g.needsLodging ? 'à trouver' : ''), (g.flags || []).join(', '), partnerOf(g) ? guestName(partnerOf(g)) : '', g.type, hasAge(g) ? num(g.age) : '', parentsOf(g).map(guestName).join(' & '), label(REF.rsvp, g.rsvp),
     (g.events || []).join(', '), g.diet, (S().tables.find((t) => t.id === g.table) || {}).name, g.phone, g.email, g.address, g.notes]);
   const csv = [cols, ...rows].map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
   download('invites.csv', '﻿' + csv, 'text/csv');
@@ -691,6 +707,7 @@ function viewBudget() {
     <small>${total ? (t.committed > total ? 'de dépassement' : 'restant à engager') : 'engagés'}</small>
     ${bar(pct(t.committed, total), t.committed > total ? 'neg' : '')}
     <div class="trio"><div><small>Engagé</small><b>${money(t.committed)}</b></div><div><small>Payé</small><b>${money(t.paid)}</b></div><div><small>Reste à payer</small><b>${money(t.toPay)}</b></div></div>
+    <div class="split small budget-extra"><span>Prévu (estimations) <b>${money(t.estimated)}</b></span><span>Par invité <b>${guestCount() ? money(t.committed / guestCount()) : '—'}</b></span></div>
   </div>
   <div class="chips">${[['overview', 'Par poste'], ['list', 'Dépenses'], ['due', 'Échéancier'], ['who', 'Financement']].map(([k, l]) => `<button class="pill ${tab === k ? 'on' : ''}" data-a="bt" data-v="${k}">${l}</button>`).join('')}</div>`;
 
@@ -748,6 +765,7 @@ function expenseForm(e) {
 /* ---------- Prestataires ---------- */
 const BOOKED = ['booked', 'deposit', 'paid'];
 function viewVendors() {
+  if (ui.vendors.mode === 'compare') return vendorCompareView();
   const f = ui.vendors.filter;
   let list = S().vendors;
   if (f === 'booked') list = list.filter((v) => BOOKED.includes(v.status));
@@ -761,7 +779,7 @@ function viewVendors() {
 
   return `
   ${missing.length ? `<div class="tip"><b>Encore à réserver</b><p>${missing.map(esc).join(' · ')}</p></div>` : '<div class="tip"><b>Tous les prestataires essentiels sont réservés 🎉</b></div>'}
-  <div class="chips">${[['all', 'Tous'], ['progress', 'En cours'], ['booked', 'Réservés']].map(([k, l]) => `<button class="pill ${f === k ? 'on' : ''}" data-a="vf" data-v="${k}">${l}</button>`).join('')}</div>
+  <div class="chips">${[['all', 'Tous'], ['progress', 'En cours'], ['booked', 'Réservés']].map(([k, l]) => `<button class="pill ${f === k ? 'on' : ''}" data-a="vf" data-v="${k}">${l}</button>`).join('')}<button class="pill" data-a="vcompare">⚖️ Comparer les devis</button></div>
   ${[...new Set([...REF.vendorCats, ...Object.keys(groups)])].filter((c) => groups[c]).map((c) => `<h2 class="h">${esc(c)} <small>${groups[c].length}</small></h2><div class="list">${groups[c].map(vendorRow).join('')}</div>`).join('')
     || empty('Ajoutez les prestataires que vous contactez pour les comparer et suivre vos réservations.')}`;
 }
@@ -769,7 +787,7 @@ function viewVendors() {
 function vendorRow(v) {
   return `<div class="row ${v.status === 'rejected' ? 'dim' : ''}" data-a="edit-vendor" data-id="${v.id}">
     <div class="grow"><b>${esc(v.name)}${v.rating ? ' <span class="stars">' + '★'.repeat(+v.rating) + '</span>' : ''}</b>
-      <small>${[v.price ? money(v.price) : '', v.contact, v.meeting ? 'RDV ' + fdate(v.meeting) : ''].filter(Boolean).map(esc).join(' · ')}</small></div>
+      <small>${[v.price ? money(v.price) : '', v.contact, v.meeting ? 'RDV ' + fdate(v.meeting) : '', docsOf(v).length ? '📎 ' + docsOf(v).length + ' document' + (docsOf(v).length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</small></div>
     ${v.phone ? `<a class="icbtn" href="tel:${esc(v.phone)}" data-stop>${icon('phone')}</a>` : ''}
     <span class="st v-${v.status}">${label(REF.vendorStatus, v.status)}</span></div>`;
 }
@@ -792,6 +810,12 @@ function vendorForm(v) {
       { k: 'email', l: 'E-mail', type: 'email', half: true },
       { k: 'website', l: 'Site / Instagram', type: 'url' },
       { k: 'meeting', l: 'Prochain RDV', type: 'date' },
+      { sep: 'Devis : ce qui est compris' },
+      { k: 'included', l: 'Inclus', type: 'textarea', rows: 2 },
+      { k: 'excluded', l: 'Non inclus / en option', type: 'textarea', rows: 2 },
+      { sep: 'Le jour J' },
+      { k: 'arrival', l: 'Heure d\'arrivée', type: 'time', half: true },
+      { k: 'referent', l: 'Accueilli par', half: true },
       { sep: 'Contrat & échéances' },
       { k: 'deposit', l: 'Acompte (€)', type: 'number', half: true },
       { k: 'depositDue', l: 'Date de l\'acompte', type: 'date', half: true },
@@ -799,6 +823,7 @@ function vendorForm(v) {
       { k: 'headcountDue', l: 'Nb de couverts à donner le', type: 'date', half: true },
       { k: 'contract', l: 'Lien vers le contrat / devis', type: 'url' },
       { k: 'cancel', l: 'Conditions d\'annulation', type: 'textarea', rows: 2 },
+      { k: 'docs', l: 'Documents (devis, contrat, factures) : une ligne par document « Nom | lien »', type: 'textarea', rows: 3 },
       { k: 'notes', l: 'Notes (inclus, options, impressions…)', type: 'textarea' },
     ],
     onSave: (val) => Store.upsert('vendors', { ...v, ...val }),
@@ -831,6 +856,7 @@ function viewParty() {
       </div>
       ${ms.length ? `<div class="split small"><span>Missions</span><span>${d}/${ms.length}</span></div>${bar(pct(d, ms.length), 'thin')}` : ''}
       <ul class="missions">${ms.map((m, i) => `<li class="${m.done ? 'done' : ''}"><button class="check sm ${m.done ? 'on' : ''}" data-a="toggle-mission" data-id="${p.id}" data-i="${i}"></button><span>${esc(m.text)}</span><button class="x" data-a="del-mission" data-id="${p.id}" data-i="${i}">×</button></li>`).join('')}</ul>
+      <button class="link small" data-a="party-suggest" data-id="${p.id}">＋ Ajouter les missions suggérées</button>
       <form class="addline" data-f="mission" data-id="${p.id}"><input placeholder="Ajouter une mission…" name="m"><button class="btn sm">Ajouter</button></form>
     </div>`;
   }).join('') || empty('Ajoutez vos témoins, demoiselles et garçons d\'honneur, et confiez-leur des missions.');
@@ -935,8 +961,10 @@ function viewDayof() {
   ];
   return `
   <div class="filters"><span class="muted small">${S().settings.date ? fdate(S().settings.date, { weekday: 'long', day: 'numeric', month: 'long' }) : ''}</span>
-  <span class="row-btns"><button class="btn sm" data-go="live">▶ Mode Jour J</button><button class="btn ghost sm" data-a="print">🖨️</button><button class="btn ghost sm" data-a="share-day">${icon('share')} Partager</button></span></div>
+  <span class="row-btns"><button class="btn sm" data-go="live">▶ Mode Jour J</button><button class="btn ghost sm" data-go="contacts">📇 Contacts</button><button class="btn ghost sm" data-a="print">🖨️</button><button class="btn ghost sm" data-a="share-day">${icon('share')} Partager</button></span></div>
   ${weatherCard()}
+  ${sunsetLine() ? `<div class="card mini">${sunsetLine()}</div>` : ''}
+  ${albumCard()}
   <div class="timeline">${items.map((x) => `
     <div class="tl" data-a="edit-dayof" data-id="${x.id}"><time>${esc(x.time)}</time>
     <div><b>${esc(x.title)}</b><small>${[x.place, x.who].filter(Boolean).map(esc).join(' · ')}</small>${x.notes ? `<p>${esc(x.notes)}</p>` : ''}</div></div>`).join('') || empty('Construisez le déroulé de la journée.')}</div>
@@ -1012,6 +1040,7 @@ const BUILTIN_MODULES = [
   ['deco', '🌿', 'Déco & thème', 'Palette, moodboard, achats'],
   ['dayof', '⏰', 'Jour J', 'Programme minute par minute'],
   ['notes', '📝', 'Notes & idées', 'Vœux, playlist, inspirations'],
+  ['calc', '🧮', 'Calculateurs', 'Boissons, quantités, pourboires'],
 ];
 
 /* ---------- Réglages & partage ---------- */
@@ -1019,7 +1048,7 @@ function viewSettings() {
   const s = S().settings; const sy = Store.sync || {}; const fam = isFamily();
   const info = `
   <div class="card">
-    <div class="split"><b>Infos du mariage</b>${fam ? '' : '<button class="link" data-a="edit-settings">Modifier</button>'}</div>
+    <div class="split"><b>Infos du mariage</b>${fam ? '' : '<span class="row-btns"><button class="link" data-a="wizard">✨ Assistant</button><button class="link" data-a="edit-settings">Modifier</button></span>'}</div>
     <div class="split small"><span>Mariés</span><span>${esc(names().p1)} &amp; ${esc(names().p2)} ${esc(s.lastName || '')}</span></div>
     <div class="split small"><span>Date</span><span>${s.date ? fdate(s.date) : '—'}</span></div>
     ${canSee('budget') ? `<div class="split small"><span>Budget</span><span>${s.budget ? money(s.budget) : '—'}</span></div>` : ''}
@@ -1128,6 +1157,7 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, extras =
   const field = (f) => {
     if (f.sep) return `<h4 class="sep">${esc(f.sep)}</h4>`;
     if (f.info) return `<p class="form-info">${esc(f.info)}</p>`;
+    if (f.link) return `<a class="form-link" href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.label || f.link)}</a>`;
     const v = value[f.k] ?? '';
     const cls = f.half ? 'half' : '';
     switch (f.type) {
@@ -1142,6 +1172,9 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, extras =
           <option value="__new">${esc(f.newLabel || 'Nouveau…')}</option></select>
           <input name="${f.k}" class="combo-new" placeholder="${esc(f.placeholder || '')}" hidden></label>`;
       }
+      case 'checklist':
+        return `<fieldset class="checklist" data-cl="${f.k}"><legend>${esc(f.l)}</legend>${(v || []).map((s, i) => `<label class="checkline"><input type="checkbox" data-cli="${i}" ${s.done ? 'checked' : ''}><span>${esc(s.text)}</span></label>`).join('')}
+          <textarea data-clnew rows="2" placeholder="Ajouter des sous-tâches (une par ligne)"></textarea></fieldset>`;
       case 'multi':
         return `<label>${esc(f.l)}<select name="${f.k}" multiple size="${Math.max(2, Math.min(6, f.opts.length))}">${f.opts.map(opt).map(([k, l]) => `<option value="${esc(k)}" ${(v || []).includes(k) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><small class="muted">Maintenez pour choisir plusieurs personnes</small></label>`;
       case 'textarea':
@@ -1177,6 +1210,12 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, extras =
     fields.filter((f) => f.k).forEach((f) => {
       if (f.type === 'check') out[f.k] = form.elements[f.k].checked;
       else if (f.type === 'multi') out[f.k] = [...form.elements[f.k].selectedOptions].map((o) => o.value);
+      else if (f.type === 'checklist') {
+        const box = form.querySelector(`[data-cl="${f.k}"]`); const prev = value[f.k] || [];
+        const kept = prev.map((s, i) => ({ text: s.text, done: box.querySelector(`[data-cli="${i}"]`).checked }));
+        const added = box.querySelector('[data-clnew]').value.split('\n').map((x) => x.trim()).filter(Boolean).map((text) => ({ text, done: false }));
+        out[f.k] = [...kept, ...added];
+      }
       else if (f.type === 'combo') { const s = form.elements[f.k + '__sel'].value; out[f.k] = s === '__new' ? form.elements[f.k].value.trim() : s; }
       else if (f.type === 'checks') out[f.k] = [...form.querySelectorAll(`input[name="${f.k}"]:checked`)].map((i) => i.value);
       else out[f.k] = form.elements[f.k].value.trim();
@@ -1415,6 +1454,9 @@ window.addEventListener('DOMContentLoaded', function init() {
   history.replaceState(null, '', '#' + (ui.route === 'mod' ? 'mod:' + ui.mod : ui.route));
   Store.connect();
   applyChecklistUpdates();
+  applyModuleUpdates();
+  applyDayofUpdates();
+  setTimeout(notifyToday, 3000);
   render();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 });

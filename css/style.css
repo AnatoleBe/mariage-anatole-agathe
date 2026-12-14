@@ -573,4 +573,26 @@ main:has(.selbar) { padding-bottom: calc(160px + var(--safe-b)); }
 
 .form-info { width: 100%; margin: 0 0 12px; padding: 10px 12px; background: var(--primary-soft); color: var(--primary); border-radius: 10px; font-size: 13.5px; }
 
+/* Fonctionnalités validées après l'audit */
+.search-btn { background: none; color: var(--ink); }
+.reminders { border-left: 4px solid var(--gold); }
+.wizard-cta { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; border: 1px dashed var(--primary); background: var(--primary-soft); box-shadow: none; }
+.wizard-cta b { color: var(--primary); }
+.wizard-cta small { color: var(--muted); }
+.calc-in { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.calc-in label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.calc-in input[type=number] { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font-size: 16px; }
+.calc-in .checkline { flex-direction: row; align-items: center; grid-column: 1 / -1; color: var(--ink); font-size: 14px; }
+.calc-v { white-space: nowrap; color: var(--primary); }
+.budget-extra { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.budget-extra span { color: var(--muted); }
+.budget-extra b { color: var(--ink); margin-left: 4px; }
+.form-link { width: 100%; display: block; margin: 0 0 12px; font-size: 14px; color: var(--primary); }
+.checklist { width: 100%; display: flex; flex-direction: column; gap: 2px; }
+.checklist .checkline { margin: 0; }
+.checklist textarea { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 15px; margin-top: 4px; width: 100%; }
+.st.ts-blocked { background: #eceef7; color: #5d6390; }
+.album a { word-break: break-all; }
+.cmp-wrap-text td { white-space: normal; min-width: 140px; vertical-align: top; text-align: left; }
+
 [hidden] { display: none !important; }

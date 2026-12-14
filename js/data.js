@@ -36,11 +36,26 @@ const REF = {
     { name: 'Cérémonie & administratif', pct: 1 },
     { name: 'Imprévus', pct: 5 },
     { name: 'Voyage de noces', pct: 0 },
+    { name: 'Location matériel & mobilier', pct: 0 },
+    { name: 'Chapiteau, sanitaires & électricité', pct: 0 },
+    { name: 'Wedding planner / coordination', pct: 0 },
+    { name: 'Officiant & cérémonie', pct: 0 },
+    { name: 'Enfants (animation, baby-sitting)', pct: 0 },
+    { name: 'Cadeaux cortège & parents', pct: 0 },
+    { name: 'Pourboires & repas prestataires', pct: 0 },
+    { name: 'Frais administratifs (notaire, traductions)', pct: 0 },
+    { name: 'Assurances', pct: 0 },
+    { name: 'Bien-être & beauté avant le mariage', pct: 0 },
+    { name: 'Frais d\'envoi', pct: 0 },
+    { name: 'Week-end (dîner de bienvenue, brunch)', pct: 0 },
+    { name: 'Sécurité & autorisations (SACEM…)', pct: 0 },
   ],
 
   vendorCats: ['Lieu de réception', 'Traiteur', 'Photographe', 'Vidéaste', 'DJ / Musiciens', 'Fleuriste', 'Robe',
     'Costume', 'Coiffure & maquillage', 'Alliances', 'Pâtissier', 'Faire-part / papeterie', 'Officiant',
-    'Location matériel', 'Décoration', 'Transport', 'Hébergement', 'Animation', 'Wedding planner', 'Autre'],
+    'Location matériel', 'Décoration', 'Transport', 'Hébergement', 'Animation', 'Wedding planner', 'Coordinateur jour J', 'Chapiteau & structures',
+    'Sanitaires mobiles', 'Sonorisation & éclairage', 'Bar, barman & caviste', 'Autocar & navettes', 'Baby-sitting & animation enfants', 'Photobooth',
+    'Calligraphe', 'Artificier', 'Notaire', 'Traducteur assermenté', 'Barbier', 'Voiturier & sécurité', 'Autre'],
 
   vendorToBudget: {
     'Lieu de réception': 'Lieu de réception', 'Traiteur': 'Traiteur & boissons', 'Photographe': 'Photo & vidéo',
@@ -49,7 +64,13 @@ const REF = {
     'Alliances': 'Alliances & bijoux', 'Pâtissier': 'Gâteau & desserts', 'Faire-part / papeterie': 'Papeterie',
     'Officiant': 'Cérémonie & administratif', 'Location matériel': 'Fleurs & déco', 'Décoration': 'Fleurs & déco',
     'Transport': 'Transport', 'Hébergement': 'Hébergement', 'Animation': 'Musique & animation',
-    'Wedding planner': 'Imprévus', 'Autre': 'Imprévus',
+    'Wedding planner': 'Wedding planner / coordination', 'Coordinateur jour J': 'Wedding planner / coordination',
+    'Chapiteau & structures': 'Chapiteau, sanitaires & électricité', 'Sanitaires mobiles': 'Chapiteau, sanitaires & électricité',
+    'Sonorisation & éclairage': 'Musique & animation', 'Bar, barman & caviste': 'Traiteur & boissons', 'Autocar & navettes': 'Transport',
+    'Baby-sitting & animation enfants': 'Enfants (animation, baby-sitting)', 'Photobooth': 'Musique & animation', 'Calligraphe': 'Papeterie',
+    'Artificier': 'Sécurité & autorisations (SACEM…)', 'Notaire': 'Frais administratifs (notaire, traductions)',
+    'Traducteur assermenté': 'Frais administratifs (notaire, traductions)', 'Barbier': 'Tenues & beauté', 'Voiturier & sécurité': 'Sécurité & autorisations (SACEM…)',
+    'Autre': 'Imprévus',
   },
 
   vendorStatus: [
@@ -57,7 +78,7 @@ const REF = {
     ['booked', 'Réservé'], ['deposit', 'Acompte versé'], ['paid', 'Soldé'], ['rejected', 'Écarté'],
   ],
 
-  roles: ['Témoin', 'Demoiselle d\'honneur', 'Garçon d\'honneur', 'Enfant d\'honneur', 'Officiant',
+  roles: ['Témoin', 'Coordinateur jour J', 'Demoiselle d\'honneur', 'Garçon d\'honneur', 'Enfant d\'honneur', 'Officiant',
     'Maître de cérémonie', 'Parent', 'Autre'],
 
   roleMissions: {
@@ -66,11 +87,15 @@ const REF = {
     'Demoiselle d\'honneur': ['Aider aux préparatifs du matin', 'Gérer le kit de secours', 'Aider avec la robe et la traîne'],
     'Garçon d\'honneur': ['Accueillir et placer les invités', 'Aider à l\'installation de la déco'],
     'Enfant d\'honneur': ['Porter les alliances', 'Lancer les pétales'],
-    'Officiant': ['Écrire la cérémonie avec les mariés', 'Répétition de la cérémonie'],
+    'Officiant': ['Écrire la cérémonie avec les mariés', 'Répétition de la cérémonie', 'Recevoir l\'attestation de mariage civil'],
+    'Coordinateur jour J': ['Être le référent des prestataires', 'Tenir le programme minute par minute', 'Gérer le plan B météo', 'Superviser installation et démontage'],
     'Maître de cérémonie': ['Tenir le timing de la soirée', 'Annoncer les temps forts'],
   },
 
   guestTypes: ['Adulte', 'Enfant', 'Bébé'],
+  meals: ['', 'Viande', 'Poisson', 'Végétarien', 'Vegan', 'Menu enfant', 'Sans repas (bébé)'],
+  shuttles: ['', 'Aller + retour 1h', 'Aller + retour 2h', 'Aller + retour 4h', 'Aller seulement', 'Retour 1h', 'Retour 2h', 'Retour 4h', 'Pas besoin'],
+  seatFlags: ['Mobilité réduite (PMR)', 'Près de la sortie', 'Loin des enceintes', 'Près de la piste', 'Chaise haute'],
   guestEvents: ['Cérémonie', 'Vin d\'honneur', 'Dîner', 'Brunch'],
   diets: ['Aucun', 'Végétarien', 'Vegan', 'Sans gluten', 'Sans lactose', 'Halal', 'Casher', 'Allergie (voir notes)'],
   rsvp: [['pending', 'En attente'], ['yes', 'Confirmé'], ['no', 'Décliné']],

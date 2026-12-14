@@ -26,7 +26,8 @@ const Store = (() => {
   function normItem(col, it) {
     if (col === 'party') it.missions = toArr(it.missions);
     if ((col === 'tasks' || col === 'items') && !it.status) it.status = it.done ? 'done' : 'todo';
-    if (col === 'guests') { it.events = toArr(it.events); it.avoid = toArr(it.avoid); it.parents = toArr(it.parents); }
+    if (col === 'guests') { it.events = toArr(it.events); it.avoid = toArr(it.avoid); it.parents = toArr(it.parents); it.with = toArr(it.with); it.flags = toArr(it.flags); }
+    if (col === 'tasks') { it.subtasks = toArr(it.subtasks); it.dependsOn = toArr(it.dependsOn); }
     return it;
   }
 

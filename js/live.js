@@ -120,7 +120,7 @@ async function loadWeather(key, city, date, days) {
       data = { mode: 'history', years: ok.length, tmax: Math.round(ok.reduce((a, y) => a + y.daily.temperature_2m_max[0], 0) / ok.length),
         rainy: ok.filter((y) => (y.daily.precipitation_sum[0] || 0) >= 1).length };
     }
-    ui.weather = { key, status: 'ok', city: g.name, ...data };
+    ui.weather = { key, status: 'ok', city: g.name, lat: g.latitude, lon: g.longitude, ...data };
     localStorage.setItem(W_KEY, JSON.stringify({ ...ui.weather, at: Date.now() }));
   } catch (e) {
     ui.weather = { key, status: 'error', msg: e.message };
@@ -156,7 +156,8 @@ function weatherCard(compact = false) {
   if (w.mode === 'history') {
     return `<div class="card weather"><div class="split"><b>🌦️ Météo habituelle le ${fdate(s.date, { day: 'numeric', month: 'long' })}</b><small>${esc(w.city)}</small></div>
       <p class="small">Sur les ${w.years} dernières années : environ <b>${w.tmax} °C</b> l'après-midi, et de la pluie <b>${w.rainy} année${w.rainy > 1 ? 's' : ''} sur ${w.years}</b>.</p>
-      <small class="muted">${w.rainy >= 2 ? '☔ Prévoyez un vrai plan B pluie. ' : ''}La prévision détaillée apparaîtra 16 jours avant le mariage.</small></div>`;
+      <small class="muted">${w.rainy >= 2 ? '☔ Prévoyez un vrai plan B pluie. ' : ''}La prévision détaillée apparaîtra 16 jours avant le mariage.</small>
+      <div>${sunsetLine()}</div></div>`;
   }
   const [ic, lbl] = wmo(w.code);
   const warn = w.rain >= 50 ? '<p class="warn">☔ Risque de pluie élevé : confirmez le plan B avec le lieu, prévoyez des parapluies et prévenez le photographe.</p>'

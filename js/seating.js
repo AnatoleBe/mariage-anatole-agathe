@@ -84,7 +84,7 @@ function viewTablesVisual() {
     ${sel ? `<div class="tray-sel"><span><b>${esc(guestName(sel))}</b> — touchez une chaise</span>
       <span class="row-btns">${seatedIds.has(sel.id) ? '<button class="btn sm ghost" data-a="seat-remove">Retirer</button>' : ''}<button class="btn sm ghost" data-a="seat-cancel">Annuler</button></span></div>`
     : `<small class="muted">${unplaced.length ? 'Touchez un invité, puis une chaise libre. Touchez une chaise occupée pour déplacer ou échanger.' : 'Tous les invités sont placés 🎉'}</small>`}
-    ${unplaced.length ? `<div class="tray-list">${unplaced.map((g) => `<button class="gchip side-${g.side || 'both'} ${g.id === ui.seat.sel ? 'on' : ''}" data-a="seat-pick" data-id="${g.id}">${esc(guestName(g))}${g.group ? `<small>${esc(g.group)}</small>` : ''}</button>`).join('')}</div>` : ''}
+    ${unplaced.length ? `<div class="tray-list">${unplaced.map((g) => `<button class="gchip side-${g.side || 'both'} ${g.id === ui.seat.sel ? 'on' : ''}" data-a="seat-pick" data-id="${g.id}">${(g.flags || []).includes('Mobilité réduite (PMR)') ? '♿ ' : ''}${esc(guestName(g))}${g.group ? `<small>${esc(g.group)}</small>` : ''}</button>`).join('')}</div>` : ''}
   </div>`;
 
   return `
@@ -95,6 +95,7 @@ function viewTablesVisual() {
     <div class="wait"><b>${unplaced.length}</b><small>à placer</small></div>
   </div>
   ${tables.length ? `<div class="filters"><span class="muted small">Plan imprimable pour le lieu et le traiteur</span><button class="btn ghost sm" data-a="print">🖨️ Imprimer</button></div>` + tray : `<div class="card center"><p class="muted">Créez rapidement vos tables :</p><button class="btn" data-a="gen-tables">Créer 1 table d'honneur + 10 tables rondes de 8</button></div>`}
+  ${withWarnings(layouts)}
   <div class="table-grid">${layouts.map(({ t, occ, over }) => {
     const present = occ.filter(Boolean).concat(over);
     const conflicts = conflictsOf(present);

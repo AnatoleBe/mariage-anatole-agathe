@@ -1,11 +1,17 @@
 /* Modules personnalisés (créer, modifier, masquer, supprimer) + export agenda + impression */
 
 const statusOrder = (st) => REF.taskStatus.findIndex(([k]) => k === (st || 'todo'));
-const customModules = () => V('modules').sort((a, b) => (a.created || '').localeCompare(b.created || ''));
+const customModules = () => V('modules').filter((m) => !m.archived).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
 const modItems = (id) => V('items').filter((x) => x.module === id);
 
 function moduleKpis(card) {
-  return customModules().map((m) => {
+  const mods = customModules();
+  if (mods.length > 4) { // beaucoup de modules : une seule carte récapitulative
+    const its = mods.flatMap((m) => modItems(m.id)).filter((x) => x.status !== 'skip');
+    const d = its.filter((x) => x.status === 'done').length;
+    return card('more', '🧩 Modules', `${d}/${its.length}`, `éléments validés · ${mods.length} modules`, pct(d, its.length));
+  }
+  return mods.map((m) => {
     const its = modItems(m.id).filter((x) => x.status !== 'skip');
     const d = its.filter((x) => x.status === 'done').length;
     return card('mod:' + m.id, `${m.emoji || '📌'} ${esc(m.name)}`, `${d}/${its.length}`, 'validés', pct(d, its.length));
@@ -123,6 +129,9 @@ function viewModules() {
     <div class="row" data-go="mod:${m.id}"><span class="emo">${esc(m.emoji || '📌')}</span><div class="grow"><b>${esc(m.name)}</b><small>${modItems(m.id).length} éléments${m.vis === 'family' ? ' · 🎁 famille' : m.vis === 'couple' ? ' · 🔒 mariés' : ''}</small></div>
     <button class="link" data-a="edit-module" data-id="${m.id}">Modifier</button></div>`).join('') || '<div class="empty"><p>Créez un module vide ou partez d\'un modèle ci-dessous.</p></div>'}</div>
 
+  ${V('modules').filter((m) => m.archived).length ? `<h2 class="h">Mis de côté par l'assistant</h2><div class="list">${V('modules').filter((m) => m.archived).map((m) => `
+    <div class="row dim"><span class="emo">${esc(m.emoji || '📌')}</span><div class="grow"><b>${esc(m.name)}</b><small>Ne vous concerne pas pour l'instant</small></div>
+    <button class="link" data-a="module-restore" data-id="${m.id}">Réactiver</button></div>`).join('')}</div>` : ''}
   <h2 class="h">Modèles de wedding planner</h2>
   <div class="tiles">${REF.moduleTemplates.map((t, i) => `
     <button class="tile ${names_.has(t.name) ? 'dim' : ''}" data-a="use-template" data-i="${i}"><span class="emo">${t.emoji}</span><b>${esc(t.name)}</b>
