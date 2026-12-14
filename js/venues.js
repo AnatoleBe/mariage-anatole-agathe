@@ -54,7 +54,7 @@ function venueCard(v, rank) {
   return `<div class="card venue feel-${v.feel || 'none'} ${v.status === 'rejected' ? 'dim' : ''}" data-a="edit-venue" data-id="${v.id}">
     ${v.photo ? `<div class="venue-ph" style="background-image:url('${esc(v.photo)}')"></div>` : ''}
     <div class="venue-top"><b class="venue-n">${rank === 0 && sc && v.status !== 'rejected' ? '🏆 ' : ''}${esc(v.name)}</b>
-      <span class="venue-tags">${v.feel ? `<span class="feel f-${v.feel}">${label(REF.venueFeel, v.feel)}</span>` : ''}${v.status && v.status !== 'toVisit' ? `<span class="st vn-${v.status}">${label(REF.venueStatus, v.status)}</span>` : ''}</span></div>
+      <span class="venue-tags">${v.feel ? `<span class="feel f-${v.feel}">${label(REF.venueFeel, v.feel)}</span>` : v.source === 'recherche' ? '<span class="feel f-new">🔎 Trouvé par la recherche</span>' : ''}${v.status && v.status !== 'toVisit' ? `<span class="st vn-${v.status}">${label(REF.venueStatus, v.status)}</span>` : ''}</span></div>
     <small class="muted venue-meta">${meta}</small>
     ${hasFacts ? `<div class="facts">
       <div><small>Coût estimé</small><b>${cost ? money(cost) : '—'}</b></div>
@@ -63,7 +63,7 @@ function venueCard(v, rank) {
       <div><small>Plan B</small><b>${esc(v.rain || '—')}</b></div></div>` : ''}
     ${v.notes ? `<p class="venue-note">${esc(v.notes)}</p>` : ''}
     ${v.pros || v.cons ? `<div class="proscons">${v.pros ? `<p class="pro">＋ ${esc(v.pros)}</p>` : ''}${v.cons ? `<p class="con">－ ${esc(v.cons)}</p>` : ''}</div>` : ''}
-    <div class="split venue-f"><span>${starLine(sc)}${v.source === 'recherche' ? ' <span class="src">🔎 recherche</span>' : ''}</span>
+    <div class="split venue-f"><span class="venue-stars">${starLine(sc)}</span>
       <span class="row-btns">
         ${v.website ? `<a class="icbtn" href="${esc(v.website)}" target="_blank" rel="noopener" data-stop title="Site internet">🌐</a>` : ''}
         ${v.phone ? `<a class="icbtn" href="tel:${esc(v.phone)}" data-stop>${icon('phone')}</a>` : ''}
