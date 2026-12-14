@@ -95,7 +95,7 @@ function viewTablesVisual() {
     <div class="wait"><b>${unplaced.length}</b><small>à placer</small></div>
   </div>
   ${tables.length ? `<div class="filters"><span class="muted small">Plan imprimable pour le lieu et le traiteur</span><button class="btn ghost sm" data-a="print">🖨️ Imprimer</button></div>` + tray : `<div class="card center"><p class="muted">Créez rapidement vos tables :</p><button class="btn" data-a="gen-tables">Créer 1 table d'honneur + 10 tables rondes de 8</button></div>`}
-  ${layouts.map(({ t, occ, over }) => {
+  <div class="table-grid">${layouts.map(({ t, occ, over }) => {
     const present = occ.filter(Boolean).concat(over);
     const conflicts = conflictsOf(present);
     const ids = new Set(conflicts.flat().map((g) => g.id));
@@ -106,7 +106,7 @@ function viewTablesVisual() {
       ${conflicts.map(([a, b]) => `<p class="warn">⚠ ${esc(guestName(a))} et ${esc(guestName(b))} ne doivent pas être à la même table</p>`).join('')}
       ${t.notes ? `<small class="muted">${esc(t.notes)}</small>` : ''}
     </div>`;
-  }).join('')}
+  }).join('')}</div>
   ${!S().guests.length ? empty('Ajoutez d\'abord vos invités pour les placer.') : ''}
   <p class="muted small">Astuce : dans la fiche d'un invité, « À éloigner de » signale les personnes à ne pas mettre ensemble.</p>`;
 }

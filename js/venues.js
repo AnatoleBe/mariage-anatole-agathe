@@ -18,44 +18,101 @@ const starLine = (x) => (x
   ? `<span class="stars">${'★'.repeat(Math.round(x))}<span class="off">${'★'.repeat(5 - Math.round(x))}</span></span> <b>${x.toFixed(1)}</b>`
   : '<span class="muted small">Pas encore noté</span>');
 
+const deaccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const FEEL_ORDER = { love: 0, like: 1, '': 2, miss1: 3, miss2: 4 };
+ui.venues.feel = ui.venues.feel || 'all';
+ui.venues.dept = ui.venues.dept || '';
+ui.venues.sort = ui.venues.sort || 'feel';
+ui.venues.q = ui.venues.q || '';
+
+/* Lieux de la liste fournie (Excel + recherche) qui ne sont pas encore dans l'appli */
+function missingVenueData() {
+  if (typeof VENUES_DATA === 'undefined') return [];
+  const have = new Set(S().venues.map((v) => deaccent(v.name)));
+  return VENUES_DATA.filter((v) => !have.has(deaccent(v.name)));
+}
+function importVenueData() {
+  const todo = missingVenueData();
+  if (!todo.length) return;
+  Store.upsertMany('venues', todo.map((v) => ({ ...v, id: uid(), status: v.status || 'toVisit' })));
+  toast(`${todo.length} lieux ajoutés`);
+}
+
+function venueCard(v, rank) {
+  const sc = venueScore(v);
+  const cost = venueCost(v);
+  const cap = num(v.capacity);
+  const tooSmall = cap && cap < guestCount();
+  const meta = [
+    v.city ? esc(v.city) + (v.dept ? ` (${esc(v.dept)})` : '') : '',
+    v.distance ? `${num(v.distance)} km` : '',
+    v.pool === 'oui' ? '🏊 piscine' : v.pool === 'non' ? '🚫 pas de piscine' : v.pool === 'incertain' ? '🏊 piscine ?' : '',
+    num(v.beds) ? `🛏 ${num(v.beds)} couchages` : v.lodging === 'oui' ? '🛏 hébergement' : v.lodging === 'non' ? 'pas d\'hébergement' : v.lodging ? '🛏 ' + esc(v.lodging) : '',
+    cap ? `<span class="${tooSmall ? 'late' : ''}">👥 ${cap}</span>` : v.capacityNote ? '👥 ' + esc(v.capacityNote) : '',
+  ].filter(Boolean).join(' · ');
+  const hasFacts = cost || v.rain;
+  return `<div class="card venue feel-${v.feel || 'none'} ${v.status === 'rejected' ? 'dim' : ''}" data-a="edit-venue" data-id="${v.id}">
+    ${v.photo ? `<div class="venue-ph" style="background-image:url('${esc(v.photo)}')"></div>` : ''}
+    <div class="venue-top"><b class="venue-n">${rank === 0 && sc && v.status !== 'rejected' ? '🏆 ' : ''}${esc(v.name)}</b>
+      <span class="venue-tags">${v.feel ? `<span class="feel f-${v.feel}">${label(REF.venueFeel, v.feel)}</span>` : ''}${v.status && v.status !== 'toVisit' ? `<span class="st vn-${v.status}">${label(REF.venueStatus, v.status)}</span>` : ''}</span></div>
+    <small class="muted venue-meta">${meta}</small>
+    ${hasFacts ? `<div class="facts">
+      <div><small>Coût estimé</small><b>${cost ? money(cost) : '—'}</b></div>
+      <div><small>Location</small><b>${v.rent ? money(v.rent) : '—'}</b></div>
+      <div><small>Prix / pers.</small><b>${v.ppp ? money(v.ppp) : '—'}</b></div>
+      <div><small>Plan B</small><b>${esc(v.rain || '—')}</b></div></div>` : ''}
+    ${v.notes ? `<p class="venue-note">${esc(v.notes)}</p>` : ''}
+    ${v.pros || v.cons ? `<div class="proscons">${v.pros ? `<p class="pro">＋ ${esc(v.pros)}</p>` : ''}${v.cons ? `<p class="con">－ ${esc(v.cons)}</p>` : ''}</div>` : ''}
+    <div class="split venue-f"><span>${starLine(sc)}${v.source === 'recherche' ? ' <span class="src">🔎 recherche</span>' : ''}</span>
+      <span class="row-btns">
+        ${v.website ? `<a class="icbtn" href="${esc(v.website)}" target="_blank" rel="noopener" data-stop title="Site internet">🌐</a>` : ''}
+        ${v.phone ? `<a class="icbtn" href="tel:${esc(v.phone)}" data-stop>${icon('phone')}</a>` : ''}
+        ${v.address || v.city ? `<a class="icbtn" href="${mapLink(v.address || v.name + ' ' + v.city)}" target="_blank" rel="noopener" data-stop>${icon('map')}</a>` : ''}
+        <button class="btn sm light" data-a="rate-venue" data-id="${v.id}">Noter</button>
+      </span></div>
+  </div>`;
+}
+
 function viewVenues() {
-  const all = S().venues;
-  const list = [...all].sort((a, b) => (a.status === 'rejected') - (b.status === 'rejected') || venueScore(b) - venueScore(a));
-  const mode = ui.venues.mode;
+  const f = ui.venues; const all = S().venues;
+  const missing = missingVenueData();
+  let list = [...all];
+  if (f.feel !== 'all') list = list.filter((v) => (v.feel || '') === f.feel);
+  if (f.dept) list = list.filter((v) => v.dept === f.dept);
+  if (f.q) { const q = deaccent(f.q); list = list.filter((v) => deaccent(`${v.name} ${v.city} ${v.notes || ''}`).includes(q)); }
+  const sorters = {
+    feel: (a, b) => FEEL_ORDER[a.feel || ''] - FEEL_ORDER[b.feel || ''] || venueScore(b) - venueScore(a) || num(a.distance) - num(b.distance),
+    distance: (a, b) => (num(a.distance) || 999) - (num(b.distance) || 999),
+    score: (a, b) => venueScore(b) - venueScore(a),
+    name: (a, b) => a.name.localeCompare(b.name),
+  };
+  list.sort((a, b) => (a.status === 'rejected') - (b.status === 'rejected') || sorters[f.sort](a, b));
+  const count = (k) => all.filter((v) => (v.feel || '') === k).length;
   const head = `
-  <div class="chips">${[['cards', 'Fiches'], ['compare', 'Comparer']].map(([k, l]) => `<button class="pill ${mode === k ? 'on' : ''}" data-a="vmode" data-v="${k}">${l}</button>`).join('')}</div>
+  <div class="chips">${[['cards', 'Fiches'], ['compare', 'Comparer']].map(([k, l]) => `<button class="pill ${f.mode === k ? 'on' : ''}" data-a="vmode" data-v="${k}">${l}</button>`).join('')}</div>
+  ${missing.length ? `<div class="card import-card"><div><b>📥 ${missing.length} lieu${missing.length > 1 ? 'x' : ''} à ajouter</b>
+    <small class="muted">Votre liste Excel et les lieux trouvés par la recherche (piscine, environ 150 personnes, moins de 100 km de Vedène).</small></div>
+    <button class="btn" data-a="import-venues">Ajouter</button></div>` : ''}
   <details class="card mini fold"><summary>Les questions à poser lors de la visite</summary>
     <ul class="qlist">${REF.venueQuestions.map((q) => `<li>${esc(q)}</li>`).join('')}</ul></details>`;
 
   if (!all.length) return head + empty('Ajoutez les lieux que vous repérez ou visitez, notez-les chacun de votre côté, puis comparez-les.');
-
-  if (mode === 'compare') return head + venueCompare(list.filter((v) => v.status !== 'rejected'));
+  if (f.mode === 'compare') return head + venueCompare(list.filter((v) => v.status !== 'rejected').slice(0, 12)) + (list.length > 12 ? '<p class="muted small">Comparaison limitée aux 12 premiers lieux du filtre en cours.</p>' : '');
 
   const n = names();
-  return head + list.map((v, rank) => {
-    const sc = venueScore(v);
-    const cost = venueCost(v);
-    const cap = num(v.capacity);
-    const tooSmall = cap && cap < guestCount();
-    return `<div class="card venue ${v.status === 'rejected' ? 'dim' : ''}" data-a="edit-venue" data-id="${v.id}">
-      ${v.photo ? `<div class="venue-ph" style="background-image:url('${esc(v.photo)}')"></div>` : ''}
-      <div class="split"><b class="venue-n">${rank === 0 && sc && v.status !== 'rejected' ? '🏆 ' : ''}${esc(v.name)}</b><span class="st vn-${v.status}">${label(REF.venueStatus, v.status)}</span></div>
-      <small class="muted">${[v.city, v.distance ? num(v.distance) + ' km' : '', v.visitDate ? 'visite ' + fdate(v.visitDate) : ''].filter(Boolean).map(esc).join(' · ')}</small>
-      <div class="facts">
-        <div><small>Capacité</small><b class="${tooSmall ? 'late' : ''}">${cap || '—'}</b></div>
-        <div><small>Coût estimé</small><b>${cost ? money(cost) : '—'}</b></div>
-        <div><small>Couchages</small><b>${num(v.beds) || '—'}</b></div>
-        <div><small>Plan B</small><b>${esc(v.rain || '—')}</b></div>
-      </div>
-      <div class="split venue-f"><span>${starLine(sc)}</span>
-        <span class="row-btns">
-          ${v.phone ? `<a class="icbtn" href="tel:${esc(v.phone)}" data-stop>${icon('phone')}</a>` : ''}
-          ${v.address ? `<a class="icbtn" href="${mapLink(v.address)}" target="_blank" rel="noopener" data-stop>${icon('map')}</a>` : ''}
-          <button class="btn sm light" data-a="rate-venue" data-id="${v.id}">Noter</button>
-        </span></div>
-      ${v.pros || v.cons ? `<div class="proscons">${v.pros ? `<p class="pro">＋ ${esc(v.pros)}</p>` : ''}${v.cons ? `<p class="con">－ ${esc(v.cons)}</p>` : ''}</div>` : ''}
-    </div>`;
-  }).join('') + `<p class="muted small center">Notes : moyenne des avis de ${esc(n.p1)} et ${esc(n.p2)} sur ${REF.venueCriteria.length} critères.</p>`;
+  return head + `
+  <div class="chips feel-chips">
+    <button class="pill ${f.feel === 'all' ? 'on' : ''}" data-a="vfeel" data-v="all">Tous <small>${all.length}</small></button>
+    ${REF.venueFeel.map(([k, l]) => count(k) ? `<button class="pill pf-${k || 'none'} ${f.feel === k ? 'on' : ''}" data-a="vfeel" data-v="${k}"><i class="fdot f-${k || 'none'}"></i>${l} <small>${count(k)}</small></button>` : '').join('')}
+  </div>
+  <div class="filters">
+    <input class="search" type="search" placeholder="Rechercher un lieu, une commune…" value="${esc(f.q)}" data-c="vq">
+    <select data-c="vdept"><option value="">Tous les départements</option>${REF.departments.map(([k, l]) => `<option value="${k}" ${f.dept === k ? 'selected' : ''}>${k} · ${l}</option>`).join('')}</select>
+    <select data-c="vsort">${[['feel', 'Trier : appréciation'], ['distance', 'Trier : distance'], ['score', 'Trier : note'], ['name', 'Trier : nom']].map(([k, l]) => `<option value="${k}" ${f.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+  </div>
+  <p class="muted small">${list.length} lieu${list.length > 1 ? 'x' : ''} affiché${list.length > 1 ? 's' : ''} · distances à vol d'oiseau depuis Vedène</p>
+  <div class="venue-grid">${list.map((v, i) => venueCard(v, f.sort === 'score' ? i : -1)).join('') || empty('Aucun lieu ne correspond.')}</div>
+  <p class="muted small center">Notes : moyenne des avis de ${esc(n.p1)} et ${esc(n.p2)} sur ${REF.venueCriteria.length} critères.</p>`;
 }
 
 function venueCompare(list) {
@@ -99,10 +156,14 @@ function venueForm(v) {
     value: v,
     fields: [
       { k: 'name', l: 'Nom du lieu', req: true },
+      { k: 'feel', l: 'Notre avis', type: 'select', opts: REF.venueFeel, half: true },
       { k: 'status', l: 'Statut', type: 'select', opts: REF.venueStatus, half: true },
+      { k: 'city', l: 'Commune', half: true },
+      { k: 'dept', l: 'Département', type: 'select', opts: [['', '—'], ...REF.departments.map(([k, l]) => [k, k + ' · ' + l])], half: true },
+      { k: 'distance', l: 'Distance de Vedène (km)', type: 'number', half: true },
       { k: 'visitDate', l: 'Date de visite', type: 'date', half: true },
-      { k: 'city', l: 'Ville', half: true },
-      { k: 'distance', l: 'Distance (km)', type: 'number', half: true },
+      { k: 'pool', l: 'Piscine', type: 'select', opts: [['', '—'], ['oui', 'Oui'], ['non', 'Non'], ['incertain', 'À vérifier']], half: true },
+      { k: 'capacityNote', l: 'Capacité (précisions)', half: true },
       { k: 'address', l: 'Adresse' },
       { k: 'photo', l: 'Photo (lien d\'image)', type: 'url' },
       { sep: 'Capacité & prix' },
@@ -176,6 +237,8 @@ VIEWS.venues = viewVenues;
 FABS.venues = () => venueForm();
 Object.assign(ACTIONS, {
   vmode: (d) => { ui.venues.mode = d.v; render(); },
+  vfeel: (d) => { ui.venues.feel = d.v; render(); },
+  'import-venues': importVenueData,
   'edit-venue': (d) => venueForm(find('venues', d.id)),
   'rate-venue': (d) => rateForm(find('venues', d.id)),
 });

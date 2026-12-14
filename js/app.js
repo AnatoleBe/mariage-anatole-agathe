@@ -106,6 +106,7 @@ function render() {
   const r = ROUTES[ui.route] || ROUTES.home;
   renderSync();
   applyTheme();
+  renderSide();
   $('#title').textContent = r.titleFn ? r.titleFn() : r.title;
   $('#back').hidden = !r.back;
   const who = $('#who'); who.hidden = !isFamily(); who.textContent = ui.preview ? 'Aperçu famille ✕' : 'Famille';
@@ -116,6 +117,24 @@ function render() {
   $('#main').innerHTML = VIEWS[ui.route]();
   const fab = FABS[ui.route];
   $('#fab').hidden = !fab || (ui.route === 'guests' && !!ui.guests.sel);
+}
+
+/* Barre latérale (ordinateur) : tous les modules en accès direct */
+function renderSide() {
+  const side = $('#side'); if (!side) return;
+  const n = names(); const d = daysLeft();
+  const active = (k) => (k === ui.route || (ui.route === 'mod' && k === 'mod:' + ui.mod) ? 'on' : '');
+  const items = [['home', '🏠', 'Accueil'], ...BUILTIN_MODULES.map(([k, e, t]) => [k, e, t])].filter(([k]) => k === 'home' || canSee(k));
+  const mods = customModules().map((m) => ['mod:' + m.id, m.emoji || '📌', m.name]);
+  const link = ([k, e, t]) => `<button class="side-l ${active(k)}" data-go="${esc(k)}"><span class="emo">${esc(e)}</span><span>${esc(t)}</span></button>`;
+  side.innerHTML = `
+    <div class="side-h"><small>Le mariage de</small><b>${esc(n.p1)} &amp; ${esc(n.p2)}</b>${d !== null && d >= 0 ? `<span>J-${d}</span>` : ''}</div>
+    <nav>${items.map(link).join('')}
+      ${mods.length ? `<small class="side-sep">Vos modules</small>${mods.map(link).join('')}` : ''}
+      <small class="side-sep">Réglages</small>
+      ${!isFamily() ? link(['modules', '🧩', 'Gérer les modules']) : ''}
+      ${link(['settings', '⚙️', 'Infos & partage'])}
+    </nav>`;
 }
 
 function renderSync() {
@@ -1299,6 +1318,8 @@ document.addEventListener('change', (e) => {
   if (c === 'tcat') { ui.tasks.cat = v; render(); }
   if (c === 'twho') { ui.tasks.who = v; render(); }
   if (c === 'gside') { ui.guests.side = v; render(); }
+  if (c === 'vdept') { ui.venues.dept = v; render(); }
+  if (c === 'vsort') { ui.venues.sort = v; render(); }
   if (c === 'dstat') { ui.deco.filter = v; render(); }
   if (c === 'seat') { const g = find('guests', e.target.dataset.id); Store.upsert('guests', { ...g, table: v }); }
   if (c === 'add-color') Store.setSettings({ palette: [...S().settings.palette, v] });
@@ -1313,6 +1334,12 @@ document.addEventListener('change', (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target.dataset.c === 'vq') {
+    ui.venues.q = e.target.value;
+    const pos = e.target.selectionStart;
+    render();
+    const inp = $('[data-c="vq"]'); inp.focus(); inp.setSelectionRange(pos, pos);
+  }
   if (e.target.dataset.c === 'gq') {
     ui.guests.q = e.target.value;
     const pos = e.target.selectionStart;

@@ -134,6 +134,9 @@ const REF = {
   /* Comparateur de lieux */
   venueStatus: [['toVisit', 'À visiter'], ['visited', 'Visité'], ['fav', 'Favori'], ['option', 'Option posée'],
     ['booked', 'Réservé'], ['rejected', 'Écarté']],
+  /* Appréciation d'un lieu (reprend les couleurs de votre fichier Excel) */
+  venueFeel: [['love', 'On aime beaucoup'], ['like', 'On aime'], ['miss1', 'Il manque 1 critère'], ['miss2', 'Il manque 2 critères'], ['', 'Pas encore d\'avis']],
+  departments: [['84', 'Vaucluse'], ['30', 'Gard'], ['13', 'Bouches-du-Rhône'], ['07', 'Ardèche']],
   venueCriteria: ['Cadre & coup de cœur', 'Capacité', 'Budget', 'Accès & parking', 'Hébergement', 'Plan B pluie', 'Liberté (traiteur, horaires)'],
   catering: ['', 'Libre', 'Liste imposée', 'Traiteur imposé', 'Inclus dans le lieu'],
   venueQuestions: [
