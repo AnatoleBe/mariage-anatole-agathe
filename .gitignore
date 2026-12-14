@@ -1,1 +1,7 @@
 .claude/
+
+# Fichiers personnels (Excel, exports) : jamais publiés sur GitHub
+*.xlsx
+*.xls
+*.csv
+mariage-*.json
