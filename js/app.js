@@ -225,6 +225,27 @@ function viewHome() {
 const empty = (txt, action = '') => `<div class="empty"><p>${txt}</p>${action}</div>`;
 
 /* ---------- Rétroplanning ---------- */
+/* Ajoute au rétroplanning les étapes validées après l'audit (identifiants fixes : jamais de doublon entre téléphones) */
+function applyChecklistUpdates() {
+  if (typeof EXTRA_TASKS === 'undefined') return;
+  const lowT = (x) => String(x || '').trim().toLowerCase();
+  const tasks = S().tasks;
+  const dead = (S()._deleted && S()._deleted.tasks) || {};
+  const deadKeys = new Set(Object.values(dead).map((d) => d && d.key).filter(Boolean));
+  const titles = new Set(tasks.map((t) => lowT(t.title)));
+  const add = EXTRA_TASKS
+    .filter((t) => !titles.has(lowT(t.title)) && !tasks.some((x) => x.id === t.id) && !dead[t.id] && !deadKeys.has('t|' + lowT(t.title)))
+    .map((t) => ({ id: t.id, title: t.title, cat: t.cat, months: t.months, why: t.why, status: 'todo', done: false, who: 'both', notes: '', vis: 'all' }));
+  const adj = [];
+  (typeof TASK_ADJUST === 'undefined' ? [] : TASK_ADJUST).forEach((a) => {
+    const t = tasks.find((x) => lowT(x.title) === lowT(a.title));
+    if (t && num(t.months) === a.from) adj.push({ ...t, months: a.to, why: t.why || a.why });
+  });
+  if (add.length) Store.upsertMany('tasks', add);
+  if (adj.length) Store.upsertMany('tasks', adj);
+  if (add.length) setTimeout(() => toast(`${add.length} nouvelles étapes ajoutées au rétroplanning`), 600);
+}
+
 function taskCats() { return [...new Set([...REF.taskCats, ...S().tasks.map((t) => t.cat).filter(Boolean)])]; }
 
 function statusDot(t, action = 'task-status') {
@@ -288,6 +309,7 @@ function taskForm(t) {
     title: isNew ? 'Nouvelle tâche' : 'Tâche',
     value: t,
     fields: [
+      ...(t.why ? [{ info: '💡 Pourquoi : ' + t.why }] : []),
       { k: 'title', l: 'Intitulé', req: true },
       { k: 'status', l: 'Statut', type: 'select', opts: REF.taskStatus, half: true },
       { k: 'who', l: 'Responsable', type: 'select', opts: whoOptions(), half: true },
@@ -1105,6 +1127,7 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, extras =
   const opt = (o) => (Array.isArray(o) ? o : [o, o]);
   const field = (f) => {
     if (f.sep) return `<h4 class="sep">${esc(f.sep)}</h4>`;
+    if (f.info) return `<p class="form-info">${esc(f.info)}</p>`;
     const v = value[f.k] ?? '';
     const cls = f.half ? 'half' : '';
     switch (f.type) {
@@ -1391,6 +1414,7 @@ window.addEventListener('DOMContentLoaded', function init() {
   } else if (h.startsWith('mod:')) { ui.mod = h.slice(4); ui.route = 'mod'; } else if (VIEWS[h]) ui.route = h;
   history.replaceState(null, '', '#' + (ui.route === 'mod' ? 'mod:' + ui.mod : ui.route));
   Store.connect();
+  applyChecklistUpdates();
   render();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 });

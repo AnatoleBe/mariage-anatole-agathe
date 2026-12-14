@@ -1,6 +1,6 @@
 /* Service worker : réseau d'abord, cache en secours (l'appli reste consultable hors ligne) */
-const CACHE = 'mariage-v8';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/store.js', 'js/theme.js', 'js/app.js', 'js/venues-data.js', 'js/venues.js', 'js/seating.js', 'js/modules.js', 'js/comments.js', 'js/live.js', 'icon.svg', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png', 'manifest.webmanifest'];
+const CACHE = 'mariage-v9';
+const FILES = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/store.js', 'js/tasks-extra.js', 'js/theme.js', 'js/app.js', 'js/venues-data.js', 'js/venues.js', 'js/seating.js', 'js/modules.js', 'js/comments.js', 'js/live.js', 'icon.svg', 'img/icon-192.png', 'img/icon-512.png', 'img/apple-touch-icon.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));

@@ -13,7 +13,8 @@ const REF = {
     { min: 3, label: '3 à 6 mois avant' },
     { min: 1, label: '1 à 3 mois avant' },
     { min: 0.26, label: 'Le dernier mois' },
-    { min: 0.01, label: 'La dernière semaine' },
+    { min: 0.05, label: 'La dernière semaine' },
+    { min: 0.01, label: 'La veille' },
     { min: 0, label: 'Jour J' },
     { min: -Infinity, label: 'Après le mariage' },
   ],
@@ -185,7 +186,7 @@ const DEFAULT_TASKS = [
   ['Commencer la recherche de la robe', 'Tenues & beauté', 10],
   ['Créer le site / la liste de mariage', 'Invités', 9],
   ['Réserver le fleuriste', 'Prestataires', 9],
-  ['Bloquer des hébergements pour les invités', 'Logistique', 9],
+  ['Bloquer des hébergements pour les invités', 'Logistique', 12],
   ['Commander la robe', 'Tenues & beauté', 8],
   ['Débuter la préparation au mariage religieux', 'Cérémonie', 8],
   ['Choisir les tenues du cortège', 'Cortège', 7],
@@ -194,7 +195,7 @@ const DEFAULT_TASKS = [
   ['Choisir le costume', 'Tenues & beauté', 6],
   ['Réserver coiffure & maquillage', 'Tenues & beauté', 6],
   ['Choisir les alliances', 'Essentiel', 5],
-  ['Prévoir le transport (voiture, navettes)', 'Logistique', 5],
+  ['Prévoir le transport (voiture, navettes)', 'Logistique', 8],
   ['Envoyer les faire-part', 'Invités', 4],
   ['Commander le gâteau / la pièce montée', 'Prestataires', 4],
   ['RDV notaire pour le contrat de mariage (si souhaité)', 'Administratif', 4],
@@ -263,9 +264,15 @@ const Defaults = {
   create() {
     return {
       settings: Defaults.settings(),
-      tasks: DEFAULT_TASKS.map(([title, cat, months], i) => ({
-        id: 't' + i.toString(36) + uid(), title, cat, months, status: 'todo', done: false, who: 'both', notes: '', vis: 'all',
-      })),
+      tasks: [
+        ...DEFAULT_TASKS.map(([title, cat, months], i) => ({
+          id: 't' + i.toString(36) + uid(), title, cat, months, status: 'todo', done: false, who: 'both', notes: '', vis: 'all',
+        })),
+        // étapes validées après l'audit (identifiants fixes, voir js/tasks-extra.js)
+        ...(typeof EXTRA_TASKS === 'undefined' ? [] : EXTRA_TASKS.map((t) => ({
+          id: t.id, title: t.title, cat: t.cat, months: t.months, why: t.why, status: 'todo', done: false, who: 'both', notes: '', vis: 'all',
+        }))),
+      ],
       guests: [],
       expenses: [],
       vendors: [],

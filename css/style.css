@@ -571,4 +571,6 @@ main:has(.selbar) { padding-bottom: calc(160px + var(--safe-b)); }
 .import-card > div { flex: 1; display: flex; flex-direction: column; }
 .filters .search { flex: 1 1 100%; margin: 0; }
 
+.form-info { width: 100%; margin: 0 0 12px; padding: 10px 12px; background: var(--primary-soft); color: var(--primary); border-radius: 10px; font-size: 13.5px; }
+
 [hidden] { display: none !important; }
