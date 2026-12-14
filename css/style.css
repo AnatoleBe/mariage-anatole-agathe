@@ -218,6 +218,7 @@ main { padding: 14px 16px calc(100px + var(--safe-b)); }
 .swatch.add { display: grid; place-items: center; background: var(--bg); color: var(--muted); font-size: 20px; cursor: pointer; position: relative; overflow: hidden; }
 .swatch.add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .mood { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.mood > p { grid-column: 1 / -1; margin: 0; }
 .mood-i { aspect-ratio: 1; border-radius: 12px; background: #ddd center / cover no-repeat; }
 
 /* Jour J */
@@ -260,9 +261,9 @@ main { padding: 14px 16px calc(100px + var(--safe-b)); }
 .sep { margin: 8px 0 10px; font: 600 17px var(--serif); color: var(--gold); border-top: 1px solid var(--line); padding-top: 12px; }
 fieldset { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }
 legend { font-size: 12.5px; color: var(--muted); font-weight: 500; margin-bottom: 6px; padding: 0; }
-.form .pillcheck { margin: 0; display: inline-flex; }
+.pillcheck, .form .pillcheck { margin: 0; display: inline-flex; cursor: pointer; }
 .pillcheck input { display: none; }
-.pillcheck span { padding: 7px 12px; border-radius: 16px; border: 1px solid var(--line); color: var(--ink); font-size: 13px; }
+.pillcheck span { display: inline-block; line-height: 1.3; padding: 7px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 13px; }
 .pillcheck input:checked + span { background: var(--primary); color: #fff; border-color: var(--primary); }
 
 /* Bottom sheet */

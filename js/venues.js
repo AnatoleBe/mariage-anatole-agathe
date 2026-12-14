@@ -154,6 +154,7 @@ function rateForm(v) {
 
 function bookVenue(v) {
   if (!confirm(`Réserver « ${v.name} » ?\nIl deviendra le lieu de réception, sera ajouté aux prestataires et au budget.`)) return;
+  S().venues.filter((x) => x.id !== v.id && x.status === 'booked').forEach((x) => Store.upsert('venues', { ...x, status: 'fav' }));
   Store.upsert('venues', { ...v, status: 'booked' });
   Store.setSettings({ receptionPlace: v.name, receptionAddr: v.address || v.city || '' });
   if (!S().vendors.some((x) => x.venue === v.id)) {
