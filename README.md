@@ -1,6 +1,8 @@
 # 💍 Mariage d'Anatole & Agathe Bergeron — application d'organisation
 
-Application web au format téléphone (installable sur l'écran d'accueil) pour piloter **toute** l'organisation du mariage, partagée en temps réel entre les mariés (et les témoins si vous le souhaitez).
+👉 **Ouvrir l'appli : https://anatolebe.github.io/mariage-anatole-agathe/**
+
+Application web au format téléphone (installable sur l'écran d'accueil) pour piloter **toute** l'organisation du mariage, partagée en temps réel entre les mariés et la famille.
 
 Aucune installation, aucun build : de simples fichiers HTML/CSS/JS hébergés gratuitement sur **GitHub Pages**. La synchronisation temps réel passe par **Firebase Realtime Database** (gratuit pour cet usage).
 
