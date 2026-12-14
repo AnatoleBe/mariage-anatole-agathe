@@ -1,0 +1,15 @@
+{
+  "name": "Mariage Anatole & Agathe Bergeron",
+  "short_name": "A & A",
+  "description": "Toute l'organisation de notre mariage, partagée en temps réel.",
+  "start_url": "./#home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f3ee",
+  "theme_color": "#f7f3ee",
+  "lang": "fr",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
