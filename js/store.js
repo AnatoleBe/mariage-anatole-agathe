@@ -113,9 +113,15 @@ const Store = (() => {
   dailyBackup();
 
   /* ---------- API de mutation ---------- */
+  /* Un élément enregistré est vivant : on efface une éventuelle trace de suppression */
+  function revive(col, id) {
+    if (state._deleted[col] && state._deleted[col][id]) { delete state._deleted[col][id]; remote('DELETE', `_deleted/${col}/${id}`); }
+  }
+
   function upsert(col, item) {
     if (!item.id) item.id = uid();
     item._u = Date.now();
+    revive(col, item.id);
     const list = state[col];
     const i = list.findIndex((x) => x.id === item.id);
     if (i >= 0) list[i] = item; else list.push(item);
@@ -144,6 +150,7 @@ const Store = (() => {
     items.forEach((item) => {
       if (!item.id) item.id = uid();
       item._u = now;
+      revive(col, item.id);
       const list = state[col];
       const i = list.findIndex((x) => x.id === item.id);
       if (i >= 0) list[i] = item; else list.push(item);

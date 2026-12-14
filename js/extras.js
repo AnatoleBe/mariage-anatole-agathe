@@ -5,7 +5,7 @@
 const lowx = (s) => String(s || '').trim().toLowerCase();
 
 /* ---------- 1. Modules validés : ajout automatique (identifiants fixes) ---------- */
-function applyModuleUpdates() {
+function applyModuleUpdates(force = false) {
   if (typeof EXTRA_MODULES === 'undefined') return;
   const st = S();
   const dead = st._deleted || {};
@@ -14,13 +14,13 @@ function applyModuleUpdates() {
   EXTRA_MODULES.forEach((m) => {
     let mod = st.modules.find((x) => x.id === m.id) || st.modules.find((x) => lowx(x.name) === lowx(m.name));
     if (!mod) {
-      if (deadMods[m.id]) return; // supprimé volontairement : on ne le recrée pas
+      if (deadMods[m.id] && !force) return; // supprimé volontairement : on ne le recrée pas
       mod = { id: m.id, name: m.name, emoji: m.emoji, desc: m.desc, vis: m.vis || 'all', created: new Date().toISOString() };
       newMods.push(mod);
     }
     const have = new Set(st.items.filter((i) => i.module === mod.id).map((i) => lowx(i.title)));
     m.items.forEach((it) => {
-      if (have.has(lowx(it.title)) || deadItems[it.id] || st.items.some((x) => x.id === it.id)) return;
+      if (have.has(lowx(it.title)) || (deadItems[it.id] && !force) || st.items.some((x) => x.id === it.id)) return;
       newItems.push({ id: it.id, module: mod.id, title: it.title, status: 'todo', who: '', due: '', amount: '', link: '', notes: '', vis: mod.vis || 'all' });
     });
   });
@@ -40,11 +40,11 @@ const EXTRA_DAYOF = [
   ['03:00', 'Heure limite de la musique (à confirmer avec le lieu)', ''],
   ['04:00', 'Navette retour n°3', ''],
 ];
-function applyDayofUpdates() {
+function applyDayofUpdates(force = false) {
   const st = S(); const dead = (st._deleted && st._deleted.dayof) || {};
   const have = new Set(st.dayof.map((x) => lowx(x.title)));
   const add = EXTRA_DAYOF.map(([time, title, place]) => ({ id: 'dx' + simpleHash(title), time, title, place, who: '', notes: '', pub: false }))
-    .filter((x) => !have.has(lowx(x.title)) && !dead[x.id] && !st.dayof.some((d) => d.id === x.id));
+    .filter((x) => !have.has(lowx(x.title)) && (force || !dead[x.id]) && !st.dayof.some((d) => d.id === x.id));
   if (add.length) Store.upsertMany('dayof', add);
 }
 function simpleHash(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); }
@@ -158,12 +158,13 @@ function calcDefaults() {
 function calcResults(c) {
   const all = c.adults + c.kids; const heat = c.hot ? 1.5 : 1;
   const r = (x) => Math.ceil(x);
+  const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
   return [
     ['💧 Eau', `${r(c.adults * 1.5 * heat + c.kids)} L`, c.hot ? 'Chaleur : +50 %, prévoir des fontaines au vin d\'honneur' : '1,5 L par adulte sur la journée'],
     ['🥤 Softs et jus', `${r(all * 0.5 * heat)} L`, '0,5 L par personne'],
-    ['🍷 Vin au dîner', `${r(c.adults * 0.5)} bouteilles`, '1 bouteille pour 2 adultes'],
-    ['🥂 Champagne', `${r(c.adults / 6 + (c.cocktail >= 2 ? c.adults / 4 : 0))} bouteilles`, 'Toast + gâteau (1 pour 6) et vin d\'honneur long'],
-    ['🍸 Vin d\'honneur', `${r(c.adults * (c.cocktail <= 1 ? 8 : c.cocktail <= 2 ? 12 : 16))} pièces`, `${c.cocktail <= 1 ? 8 : c.cocktail <= 2 ? 12 : 16} pièces par adulte pour ${c.cocktail} h`],
+    ['🍷 Vin au dîner', pl(r(c.adults * 0.5), 'bouteille'), '1 bouteille pour 2 adultes'],
+    ['🥂 Champagne', pl(r(c.adults / 6 + (c.cocktail >= 2 ? c.adults / 4 : 0)), 'bouteille'), 'Toast + gâteau (1 pour 6) et vin d\'honneur long'],
+    ['🍸 Vin d\'honneur', pl(r(c.adults * (c.cocktail <= 1 ? 8 : c.cocktail <= 2 ? 12 : 16)), 'pièce'), `${c.cocktail <= 1 ? 8 : c.cocktail <= 2 ? 12 : 16} pièces par adulte pour ${c.cocktail} h`],
     ['🧊 Glaçons', `${r(all * (c.hot ? 1 : 0.5))} kg`, c.hot ? '1 kg par personne par forte chaleur' : '0,5 kg par personne'],
     ['🎂 Parts de gâteau', `${all + r(all * 0.05)}`, 'Invités + 5 %'],
     ['🪑 Chaises', `${all + r(all * 0.05)}`, 'Invités + 5 % (prestataires, imprévus)'],

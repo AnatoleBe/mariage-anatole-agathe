@@ -32,6 +32,21 @@ const VENUES_DATA = [
   "distance": 67
  },
  {
+  "name": "La Bastide du Vébron",
+  "city": "Grospierres (quartier Bournet, 7 chemin du Plot)",
+  "dept": "07",
+  "capacity": 130,
+  "capacityNote": "130 assis, 200 en cocktail. Distance estimée ~67 km de Vedène.",
+  "website": "http://www.labastideduvebron.fr",
+  "notes": "Salle voûtée du XVe siècle, parc boisé, cocktail possible au château de Bournet voisin ; piscine citée dans l'espace et un avis — Prix : Location 3 500–5 000 € (mariages.net) ; 6 445–12 200 € (Bridebook)",
+  "pool": "oui",
+  "beds": 15,
+  "lodging": "15 chambres / 63 couchages (9 chambres + 6 gîtes selon maria",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 68
+ },
+ {
   "name": "Domaine de Janus",
   "city": "Ruoms",
   "dept": "07",
@@ -139,6 +154,20 @@ const VENUES_DATA = [
   "distance": 80
  },
  {
+  "name": "Les Ranchisses (Domaine Les Ranchisses)",
+  "city": "Chassiers (adresse Largentière, 1525 route de Valgorge)",
+  "dept": "07",
+  "capacity": 200,
+  "capacityNote": "La Grange 200 assis en banquet ; L'Atelier 160 ; La Magnanerie 130 ; cour jusqu'à 350 debout ; fiche annonce 250-300 max. Distance estimée ~81 km de Vedène.",
+  "website": "https://www.mariages.net/domaine-mariage/les-ranchisses--e173751",
+  "notes": "Domaine viticole du sud Ardèche, 4 salles dont une magnanerie, piscines et NaturSpa, 4,9/5 sur 29 avis — Prix : Location à partir de 4 500 €",
+  "pool": "oui",
+  "lodging": "non",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 80
+ },
+ {
   "name": "Les Jardins Intérieurs",
   "city": "Saint-Privat",
   "dept": "07",
@@ -164,6 +193,21 @@ const VENUES_DATA = [
   "pool": "oui",
   "beds": 11,
   "lodging": "11 chambres/gîtes/pavillon, 41–43 couchages",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 84
+ },
+ {
+  "name": "Château du Bijou",
+  "city": "Chomérac (149 chemin de Gratenas)",
+  "dept": "07",
+  "capacity": 120,
+  "capacityNote": "Salle des Arches jusqu'à 120 invités (intérieur) mais 80 assis annoncés dans le tableau : capacité limite, à vérifier. Distance estimée ~83 km.",
+  "website": "https://www.1001salles.com/mariage/chateau-du-bijou.aspx",
+  "notes": "Château ardéchois privatisé en exclusivité, 2 piscines sécurisées dont une chauffée — Prix : Salle des Arches dès 2 500 € TTC ; château + dépendances 7 500 € TTC (privatisation exclusive)",
+  "pool": "oui",
+  "beds": 55,
+  "lodging": "Environ 45-55 couchages en 20 chambres avec salle de bain",
   "source": "recherche",
   "status": "toVisit",
   "distance": 84
@@ -321,6 +365,21 @@ const VENUES_DATA = [
   "distance": 22
  },
  {
+  "name": "Le Mas Tulum",
+  "city": "Saint-Rémy-de-Provence (32 chemin des Méjeans)",
+  "dept": "13",
+  "capacity": 160,
+  "capacityNote": "Jusqu'à 160 invités (Mariages.net), mariage 100 % extérieur. ~21 km",
+  "website": "https://www.mariages.net/domaine-mariage/le-mas-tulum--e279908",
+  "notes": "Domaine de 2 ha avec oliviers et lavande, pool-house de 200 m² (piscine non mentionnée explicitement) — Prix : À partir de 12 900 €",
+  "pool": "incertain",
+  "beds": 5,
+  "lodging": "5 chambres, 10 couchages",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 22
+ },
+ {
   "name": "Le Mas des Costes",
   "city": "Orgon",
   "dept": "13",
@@ -469,6 +528,20 @@ const VENUES_DATA = [
   "distance": 29
  },
  {
+  "name": "Mas de Chabran (via Villanovo)",
+  "city": "Maussane-les-Alpilles (annonce « Les Baux-de-Provence »)",
+  "dept": "13",
+  "capacityNote": "Taguée « mariages et événements » sur accord préalable de Villanovo ; capacité événement non indiquée ; parc de 3,5 ha. ~30 km",
+  "website": "https://www.villanovo.com/villa-rentals/europe/france/provence/les-baux-de-provence/mas-de-chabran",
+  "notes": "Mas de luxe avec piscine chauffée 16×6 m, spa et tennis ; événement à faire valider — Prix : 5 000–7 914 €/nuit (7 nuits min. en mai–août), caution 12 000 €",
+  "pool": "oui",
+  "beds": 8,
+  "lodging": "8 chambres, 16 personnes",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 29
+ },
+ {
   "name": "Domaine Méjan",
   "city": "Paradou",
   "dept": "13",
@@ -508,6 +581,38 @@ const VENUES_DATA = [
   "pool": "incertain",
   "beds": 24,
   "lodging": "Hôtel 3* voisin de 24 chambres (hébergement non imposé)",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 32
+ },
+ {
+  "name": "Domaine La Mérindole",
+  "city": "Fontvieille (Mas de la Mérindole)",
+  "dept": "13",
+  "capacity": 150,
+  "capacityNote": "150 assis en banquet dans la salle de 200 m² ; 50–200 invités (Mariages.net). ~32 km",
+  "website": "https://www.mariages.net/domaine-mariage/merindole--e369021",
+  "notes": "Bâtisse en pierre du XIXe sur 150 ha de vignes entre Arles et Saint-Rémy, piscine, traiteur partenaire — Prix : À partir de 6 000 € (18h–4h) ; 9 000 € vendredi–dimanche avec hébergement ; fourchette 6 000–12 000 €",
+  "pool": "oui",
+  "beds": 4,
+  "lodging": "4 chambres pour 15 personnes",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 32
+ },
+ {
+  "name": "Château d'Estoublon (Airelles)",
+  "city": "Fontvieille",
+  "dept": "13",
+  "capacity": 130,
+  "capacityNote": "Pas de chiffre mariage publié ; jusqu'à 300 en configuration événement d'entreprise ; 200 ha de jardins. ~30 km",
+  "website": "https://www.estoublon.com/",
+  "phone": "04 90 54 64 00",
+  "email": "contact@estoublon.com",
+  "notes": "Château du XVIe exploité par Airelles, privatisable en entier pour mariages, piscine, hammam, cinéma privé — Prix : Non publié (très haut de gamme, privatisation intégrale)",
+  "pool": "oui",
+  "beds": 10,
+  "lodging": "10 chambres et suites au château (privatisation complète ave",
   "source": "recherche",
   "status": "toVisit",
   "distance": 32
@@ -569,6 +674,21 @@ const VENUES_DATA = [
   "source": "recherche",
   "status": "toVisit",
   "distance": 34
+ },
+ {
+  "name": "Auberge les Olivades",
+  "city": "Mallemort (DN7, quartier le Petit Paris)",
+  "dept": "13",
+  "capacity": 120,
+  "capacityNote": "120 assis (ABC Salles) ; 50–130 invités (Mariages.net). ~35 km",
+  "website": "https://www.mariages.net/auberge-mariage/auberge-les-olivades--e132365",
+  "notes": "Grande salle, jardin et piscine au bord de la Durance, au pied du Luberon — vérifier qu'il ne s'agit pas d'un hôtel — Prix : Menus 49–150 €/pers. ; traiteur maison imposé",
+  "pool": "oui",
+  "beds": 4,
+  "lodging": "4 chambres + 2 appartements (75–130 €)",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 35
  },
  {
   "name": "Château de Vergières",
@@ -809,6 +929,21 @@ const VENUES_DATA = [
   "notes": "Domaine rénové entre Salon et Saint-Chamas, piscine, petit budget — Prix : 800 € (hors saison) à 4 500 € (saison)",
   "pool": "oui",
   "lodging": "10 adultes + 2 enfants",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 43
+ },
+ {
+  "name": "Mas des Lys",
+  "city": "Grans (814 chemin des Crozes)",
+  "dept": "13",
+  "capacity": 250,
+  "capacityNote": "Salle intérieure ~300 m² (250 pers.) + pool-house 300 m² ; jusqu'à 450 au total (ABC Salles). ~43 km",
+  "website": "https://www.abcsalles.com/lieu/mas-des-lys",
+  "notes": "Bastide avec piscine et pool-house dans un parc de 2 ha, parking 80 voitures — Prix : À partir de 2 000 € hors saison en journée",
+  "pool": "oui",
+  "beds": 7,
+  "lodging": "7 chambres, 14–15 couchages (également loué en Gîtes de Fran",
   "source": "recherche",
   "status": "toVisit",
   "distance": 43
@@ -1212,6 +1347,36 @@ const VENUES_DATA = [
   "pool": "oui",
   "beds": 18,
   "lodging": "18 chambres, environ 40 couchages",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 66
+ },
+ {
+  "name": "Presqu'île de Réal Plantain",
+  "city": "Peyrolles-en-Provence (chemin de Plantain)",
+  "dept": "13",
+  "capacity": 140,
+  "capacityNote": "Salle intérieure 140 assis ; jusqu'à 200 invités au total (plus en extérieur). ~66 km",
+  "website": "https://www.mariages.net/domaine-mariage/real-plantain--e175925",
+  "notes": "Domaine de 4 ha sur le lac de Peyrolles : plage privée, belvédère pour cérémonie laïque, paillote, piscine listée ; 4,9/5 — Prix : À partir de 5 200 € (FAQ : 5 200–9 500 €)",
+  "pool": "oui",
+  "beds": 5,
+  "lodging": "5 chambres, ~12 couchages ; hôtel à distance de marche",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 66
+ },
+ {
+  "name": "Les Terrasses du Country",
+  "city": "Aix-en-Provence (1195 chemin des Cruyes)",
+  "dept": "13",
+  "capacity": 160,
+  "capacityNote": "160 assis (Bridebook). ~63 km",
+  "website": "http://lesterrassesducountry.fr/",
+  "phone": "04 42 92 11 88",
+  "notes": "Cocktail au bord de la piscine, terrasse ; c'est un restaurant de club, privatisation à vérifier — Prix : Non publié",
+  "pool": "oui",
+  "lodging": "Aucun",
   "source": "recherche",
   "status": "toVisit",
   "distance": 66
@@ -1654,6 +1819,37 @@ const VENUES_DATA = [
   "distance": 99
  },
  {
+  "name": "Le Castel Espaces Événements",
+  "city": "Villeneuve-lès-Avignon",
+  "dept": "30",
+  "capacity": 200,
+  "capacityNote": "Espace Baroque et Cour du Mas : 200 assis chacun ; 180 assis selon Bridebook ; patio piscine 100 ; parc jusqu'à 600 en cocktail",
+  "website": "https://bridebook.com/fr/wedding-venues/le-castel-espaces-ev-nements-villeneuve-l-s-avignon-france-frEqYZrMY2",
+  "phone": "04 90 25 74 08",
+  "email": "contact@lecastel.biz",
+  "notes": "À 5 min d'Avignon et ~10 km de Vedène, mariages depuis 1989, traiteur maison, patio autour de la piscine — Prix : 650–3 500 € (lieu) ; traiteur intégré",
+  "pool": "oui",
+  "lodging": "oui",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 9
+ },
+ {
+  "name": "Château de l'Insolas (ou des Lions)",
+  "city": "Villeneuve-lès-Avignon",
+  "dept": "30",
+  "capacity": 200,
+  "capacityNote": "Mariages en extérieur uniquement, sous chapiteau ou tente berbère ; 40 à 200 invités selon Mariages.net, mais la fiche dit « généralement 40 à 90 »",
+  "website": "https://www.mariages.net/domaine-mariage/chateau-de-linsolas--e327224",
+  "notes": "Château XIVe–XVIIIe dans un parc de 4 ha, à 10 min de Vedène, cocktail au bord de la piscine ; vérifier que 150 invités est possible — Prix : Tarif fixe selon la saison",
+  "pool": "oui",
+  "beds": 46,
+  "lodging": "46 couchages",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 9
+ },
+ {
   "name": "Domaine le Taleur",
   "city": "Sauveterre",
   "dept": "30",
@@ -1668,6 +1864,21 @@ const VENUES_DATA = [
   "source": "recherche",
   "status": "toVisit",
   "distance": 10
+ },
+ {
+  "name": "L'Instant des Mets",
+  "city": "Pujaut",
+  "dept": "30",
+  "capacity": 220,
+  "capacityNote": "220 assis / 320 debout ; privatisation à partir de 90 personnes",
+  "website": "https://www.abcsalles.com/lieu/l-instant-des-mets",
+  "phone": "04 66 82 56 18",
+  "notes": "Formule clé en main à ~8 km de Vedène, cérémonies laïques au jardin, piscine et pétanque — Prix : 1 690–3 387 € (salle seule) ; formules clé en main",
+  "pool": "oui",
+  "lodging": "non",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 11
  },
  {
   "name": "Château de Clary",
@@ -1798,6 +2009,35 @@ const VENUES_DATA = [
   "distance": 28
  },
  {
+  "name": "Mas de Bonnafoux",
+  "city": "Beaucaire",
+  "dept": "30",
+  "capacity": 120,
+  "capacityNote": "1001 Salles : jusqu'à 120 assis (grange de 400 m²), mais la même fiche indique 2–100 personnes",
+  "website": "https://www.1001salles.com/mariage/68428-mas-de-bonnafoux.aspx",
+  "notes": "Domaine viticole de 1883, formules clé en main (salle, hébergement, traiteur), piscine saisonnière ; capacité et activité actuelle à confirmer — Prix : À partir de 1 000 €",
+  "pool": "oui",
+  "lodging": "Gîtes sur place (~25 personnes)",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 28
+ },
+ {
+  "name": "Domaine des Escaunes",
+  "city": "Sernhac",
+  "dept": "30",
+  "capacity": 120,
+  "capacityNote": "Salle voûtée 110 personnes max ; jusqu'à 120 selon Mariages.net, chapiteau possible en extérieur",
+  "website": "https://www.mariages.net/domaine-mariage/domaine-des-escaunes--e7904",
+  "notes": "Privatisation complète près du Pont du Gard, jardin arboré de 4 000 m² au bord de la piscine, garde d'enfants proposée — Prix : À partir de 3 000 €",
+  "pool": "oui",
+  "beds": 22,
+  "lodging": "22 chambres (jusqu'à 65 personnes)",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 29
+ },
+ {
   "name": "Château de Vénéjan",
   "city": "Vénéjan",
   "dept": "30",
@@ -1871,6 +2111,22 @@ const VENUES_DATA = [
   "pool": "incertain",
   "beds": 8,
   "lodging": "8 chambres (~30 pers.) selon une source, suite nuptiale seul",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 37
+ },
+ {
+  "name": "Domaine de Lamartine",
+  "city": "Pont-Saint-Esprit",
+  "dept": "30",
+  "capacity": 300,
+  "capacityNote": "60 à 300 invités, chapiteau ou tente possible",
+  "website": "https://evenements-lamartine.com",
+  "phone": "04 66 79 20 24",
+  "notes": "Domaine privatisé pour l'événement, brunch au bord de la piscine salué par les avis — Prix : À partir de 5 000 €",
+  "pool": "oui",
+  "beds": 4,
+  "lodging": "4 chambres d'hôtes (10 pers.), 1 appartement (5), 2 gîtes (8",
   "source": "recherche",
   "status": "toVisit",
   "distance": 37
@@ -1968,6 +2224,21 @@ const VENUES_DATA = [
   "distance": 40
  },
  {
+  "name": "Domaine Moulin du Temple",
+  "city": "Bellegarde",
+  "dept": "30",
+  "capacity": 250,
+  "capacityNote": "Maximum 250 invités (photos de mariages de 230 invités)",
+  "website": "https://www.mariages.net/domaine-mariage/domaine-moulin-du-temple--e421741",
+  "notes": "Domaine aux portes de la Camargue entre Nîmes et Arles, espace piscine et bodega, nouveau sur Mariages.net en 2026 — Prix : Location à partir d'environ 1 400 € (à confirmer) ; pas de traiteur imposé",
+  "pool": "oui",
+  "beds": 6,
+  "lodging": "6 chambres dont une suite de 70 m², 16 couchages + gîte part",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 40
+ },
+ {
   "name": "Domaine de Gressac",
   "city": "Verfeuil",
   "dept": "30",
@@ -2012,6 +2283,23 @@ const VENUES_DATA = [
   "distance": 43
  },
  {
+  "name": "Mas de Rey",
+  "city": "Arpaillargues-et-Aureillac",
+  "dept": "30",
+  "capacity": 130,
+  "capacityNote": "130 assis / 150 debout ; chapiteau bambou jusqu'à 200 invités",
+  "website": "https://www.masderey-uzes.com/",
+  "phone": "+33 6 86 73 20 97",
+  "email": "masderey.uzes30@gmail.com",
+  "notes": "Mas en pierre dans un parc de 3 ha avec rivière, piscine et lodges, à 5 min d'Uzès — Prix : Dès 12 000 € (privatisation 3 jours, location seule)",
+  "pool": "oui",
+  "beds": 30,
+  "lodging": "4 gîtes + 5 lodges avec jacuzzi, ~30 couchages",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 43
+ },
+ {
   "name": "Domaine de Brés",
   "city": "Goudargues",
   "dept": "30",
@@ -2036,6 +2324,21 @@ const VENUES_DATA = [
   "pool": "oui",
   "feel": "miss1",
   "source": "excel",
+  "status": "toVisit",
+  "distance": 45
+ },
+ {
+  "name": "Mas de Toulair",
+  "city": "Saint-Christol-de-Rodières",
+  "dept": "30",
+  "capacity": 150,
+  "capacityNote": "Espace poolside 100–130 assis, cour et terrasse 70 chacune, tentes possibles dans le parc ; max 150 selon Mariages.net",
+  "website": "https://masdetoulair.lodgify.com",
+  "notes": "Mas provençal haut de gamme entre vignes et bois, dîner possible au bord de la piscine — Prix : À partir de 10 000 €",
+  "pool": "oui",
+  "beds": 17,
+  "lodging": "Gîte 5* : 17 couchages (suite + 6 chambres)",
+  "source": "recherche",
   "status": "toVisit",
   "distance": 45
  },
@@ -2249,6 +2552,21 @@ const VENUES_DATA = [
   "distance": 51
  },
  {
+  "name": "Mas de la Baume",
+  "city": "Saint-Gilles",
+  "dept": "30",
+  "capacity": 300,
+  "capacityNote": "10 à 300 invités, assis non précisé",
+  "website": "https://www.mariages.net/domaine-mariage/mas-de-la-baume--e389773",
+  "notes": "Mas camarguais XVIIIe sur 10 ha sous les pins, cocktail autour de la piscine, fin à 6 h — Prix : Dès 500 € (location)",
+  "pool": "oui",
+  "beds": 5,
+  "lodging": "5 chambres",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 51
+ },
+ {
   "name": "Domaine Clos de Jac",
   "city": "Saint-Maurice-de-Cazevieille",
   "dept": "30",
@@ -2264,6 +2582,21 @@ const VENUES_DATA = [
   "source": "recherche",
   "status": "toVisit",
   "distance": 54
+ },
+ {
+  "name": "Château Bellefontaine",
+  "city": "Beauvoisin",
+  "dept": "30",
+  "capacity": 110,
+  "capacityNote": "1-199 invités ; salle de 200 m² (~110 assis selon un avis, plus en extérieur)",
+  "website": "https://www.mariages.net/domaine-mariage/chateau-bellefontaine--e198833",
+  "notes": "Domaine viticole de 60 ha en Costières, mas du XIXe rénové, deux piscines et gîtes — Prix : 5 000 € à 11 500 €",
+  "pool": "oui",
+  "beds": 13,
+  "lodging": "13 chambres, 28 couchages",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 55
  },
  {
   "name": "Château de Villèle",
@@ -2312,6 +2645,20 @@ const VENUES_DATA = [
   "distance": 60
  },
  {
+  "name": "Mas de la Forge",
+  "city": "Montpezat",
+  "dept": "30",
+  "capacity": 200,
+  "capacityNote": "50 à 200 invités",
+  "website": "https://www.mariages.net/salle-mariage/mas-de-la-forge--e348414",
+  "notes": "Mas entre Nîmes et Sommières avec arènes privées et piscine, tente possible — Prix : 2 500 € le week-end",
+  "pool": "oui",
+  "lodging": "non",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 61
+ },
+ {
   "name": "Comptoir Saint-Hilaire",
   "city": "Saint-Hilaire-de-Brethmas",
   "dept": "30",
@@ -2322,6 +2669,21 @@ const VENUES_DATA = [
   "pool": "oui",
   "beds": 15,
   "lodging": "15 chambres, 42 couchages, jusqu'à 60-66 avec maisons voisin",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 63
+ },
+ {
+  "name": "La Paousette",
+  "city": "Saint-Hilaire-de-Brethmas",
+  "dept": "30",
+  "capacity": 120,
+  "capacityNote": "Mariages.net : 13–120 invités ; la fiche indique qu'un mariage de 250 invités s'y est tenu sous la pinède",
+  "website": "https://www.mariages.net/domaine-mariage/la-paousette--e368211",
+  "notes": "Maison des années 70 dans un parc privé de 1,5 ha, grande piscine (petit et grand bassin), près d'Alès — Prix : À partir de 5 500 €",
+  "pool": "oui",
+  "beds": 6,
+  "lodging": "6 chambres climatisées",
   "source": "recherche",
   "status": "toVisit",
   "distance": 63
@@ -2399,6 +2761,19 @@ const VENUES_DATA = [
   "distance": 65
  },
  {
+  "name": "Domaine l'Horizon (Salle L'Horizon)",
+  "city": "Les Mages",
+  "dept": "30",
+  "capacity": 150,
+  "capacityNote": "Salle de 170 m² pour 150 assis + barnum de 130 m²",
+  "website": "https://www.1001salles.com/mariage/67011-domaine-l-horizon.aspx",
+  "notes": "Domaine au nord d'Alès avec salle, barnum, piscine et point de vue ; traiteur au libre choix — Prix : À partir de 2 600 €",
+  "pool": "oui",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 65
+ },
+ {
   "name": "La Demeure de l'Arche",
   "city": "Saint-Christol-lès-Alès",
   "dept": "30",
@@ -2439,6 +2814,21 @@ const VENUES_DATA = [
   "lodging": "oui",
   "feel": "like",
   "source": "excel",
+  "status": "toVisit",
+  "distance": 68
+ },
+ {
+  "name": "Mas de la Montille",
+  "city": "Saint-Laurent-d'Aigouze",
+  "dept": "30",
+  "capacity": 150,
+  "capacityNote": "Salle de réception 150 assis ; extérieurs (palmeraie, tente bédouine) jusqu'à 400 invités",
+  "website": "https://bridebook.com/fr/wedding-venues/mas-de-la-montille-saint-laurent-d-aigouze-gard-frAgWM4W8b",
+  "notes": "Domaine de Camargue entre Aigues-Mortes et les Saintes-Maries, parc paysager avec piscine et jacuzzi, traiteur maison",
+  "pool": "oui",
+  "beds": 5,
+  "lodging": "5 chambres/suites sur place (une dizaine de couchages)",
+  "source": "recherche",
   "status": "toVisit",
   "distance": 68
  },
@@ -2486,6 +2876,21 @@ const VENUES_DATA = [
   "distance": 69
  },
  {
+  "name": "Moulin de Pattus",
+  "city": "Salinelles",
+  "dept": "30",
+  "capacity": 200,
+  "capacityNote": "Jusqu'à 200 invités ; réception sous tente nomade ou chapiteau dans un parc de 3 ha",
+  "website": "https://www.mariages.net/domaine-mariage/moulin-de-pattus--e290916",
+  "notes": "Bord de rivière et chênes centenaires près de Sommières, ambiance champêtre-bohème, géré par des wedding planners — Prix : Formules à partir de 2 000 € (fourchette 2 000–11 000 €)",
+  "pool": "oui",
+  "beds": 3,
+  "lodging": "Appartement 120 m² (3 chambres) + wedding camping sur 1 ha",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 70
+ },
+ {
   "name": "Mas de la Deveze",
   "city": "Quissac",
   "dept": "30",
@@ -2514,6 +2919,51 @@ const VENUES_DATA = [
   "source": "recherche",
   "status": "toVisit",
   "distance": 76
+ },
+ {
+  "name": "Château Puechredon",
+  "city": "Secteur de Sauve (30610, lieu-dit Le Verdier ; Mariages.net le classe à Nîmes)",
+  "dept": "30",
+  "capacity": 250,
+  "capacityNote": "Cour de 450 m² sous tente : jusqu'à 250 assis ; 80 à 300 invités selon Mariages.net",
+  "website": "https://www.mariages.net/domaine-mariage/chateau-puechredon--e325736",
+  "notes": "Bâtisse historique avec chapelle en pierre et chêne centenaire, jardins, piscine — Prix : 4 250–6 500 € (location du vendredi 14 h au dimanche 14 h)",
+  "pool": "oui",
+  "beds": 8,
+  "lodging": "8 chambres + suite nuptiale dans la bastide familiale",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 76
+ },
+ {
+  "name": "Le Domaine du Rey",
+  "city": "Saint-Félix-de-Pallières",
+  "dept": "30",
+  "capacity": 130,
+  "capacityNote": "130 assis / 160 debout ; tente possible pour dîner extérieur",
+  "website": "https://ledomainedurey.fr",
+  "notes": "Domaine de 65 ha près d'Anduze, mas du XVIIIe, grande piscine sécurisée + piscine de la Magnanerie — Prix : 13 100 € à 16 200 € (forfait 3 jours, jusqu'à 160 invités)",
+  "pool": "oui",
+  "beds": 13,
+  "lodging": "13 chambres, 30 couchages",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 78
+ },
+ {
+  "name": "Château de Saint-Félix",
+  "city": "Saint-Félix-de-Pallières",
+  "dept": "30",
+  "capacity": 180,
+  "capacityNote": "30 à 180 invités ; parcs devant et derrière le château, clairière, tente possible",
+  "website": "https://www.mariages.net/domaine-mariage/chateau-de-saint-felix--e190519",
+  "notes": "Château avec piscine intérieure chauffée, spa (sauna, hammam) et bassin naturel ; piscine couverte, pas extérieure — Prix : À partir de 9 900 €",
+  "pool": "oui",
+  "beds": 11,
+  "lodging": "11 chambres doubles + suite parentale (2 chambres)",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 78
  },
  {
   "name": "Domaine de Ceyrac",
@@ -2641,6 +3091,21 @@ const VENUES_DATA = [
   "distance": 4
  },
  {
+  "name": "Moulin des Gaffins",
+  "city": "Althen-des-Paluds (345 route des Gaffins)",
+  "dept": "84",
+  "capacity": 160,
+  "capacityNote": "160 assis. Distance estimée ~5 km.",
+  "website": "https://moulindesgaffins.fr/",
+  "notes": "Moulin à quelques minutes de Vedène, piscine et salons, hébergement sur place — Prix : Non communiqué",
+  "pool": "oui",
+  "beds": 8,
+  "lodging": "8 chambres / 16 couchages (suite nuptiale incluse)",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 5
+ },
+ {
   "name": "Domaine de Blanche Fleur",
   "city": "Châteauneuf-de-Gadagne",
   "dept": "84",
@@ -2650,6 +3115,21 @@ const VENUES_DATA = [
   "source": "excel",
   "status": "toVisit",
   "distance": 6
+ },
+ {
+  "name": "Château Saint Perret",
+  "city": "Avignon (Montfavet)",
+  "dept": "84",
+  "capacity": 130,
+  "capacityNote": "130 assis dans La Grange. Distance estimée ~12 km.",
+  "website": "https://www.frenchweddingstyle.com/wedding-venues/chateau-saint-perret/",
+  "notes": "Château aux portes d'Avignon, piscine 16 x 6 m (avril-octobre), exclusivité — Prix : À partir de 17 000 €",
+  "pool": "oui",
+  "beds": 12,
+  "lodging": "12 chambres / 30 couchages (7 au château, 5 au Mas), petit-d",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 8
  },
  {
   "name": "Auberge de la Treille",
@@ -2724,6 +3204,22 @@ const VENUES_DATA = [
   "source": "recherche",
   "status": "toVisit",
   "distance": 8
+ },
+ {
+  "name": "Bastide du Régent",
+  "city": "Le Thor",
+  "dept": "84",
+  "capacity": 200,
+  "capacityNote": "Bridebook FR : 300 assis / 400 debout ; Bridebook EN : jusqu'à 200 invités en exclusivité",
+  "website": "https://www.bastide-du-regent.com/",
+  "email": "contact@bastide-du-regent.com",
+  "notes": "Bastide XVIIIe dans un parc de 6 ha, cave climatisée de 300 m², terrasses ombragées, piscine extérieure, à ~12 km de Vedène — Prix : Dès 8 000 € (FR) ; 9 500 – 16 000 € location seule (EN)",
+  "pool": "oui",
+  "beds": 6,
+  "lodging": "Maison d'hôtes 4-6 chambres (~12 couchages), suite nuptiale",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 9
  },
  {
   "name": "Domaine de Malaugo / Bastide Malaugo",
@@ -3068,6 +3564,23 @@ const VENUES_DATA = [
   "source": "recherche",
   "status": "toVisit",
   "distance": 25
+ },
+ {
+  "name": "Domaine du Moulin Saint Augustin",
+  "city": "Oppède",
+  "dept": "84",
+  "capacity": 200,
+  "capacityNote": "Cour d'honneur jusqu'à 200 assis, 400 debout",
+  "website": "https://www.moulin-saintaugustin.fr",
+  "phone": "04 90 72 43 66",
+  "email": "contact@moulin-saintaugustin.fr",
+  "notes": "Ancien moulin entre Oppède et Ménerbes, oliveraie, cour d'honneur et espace voûté ; piscine non mentionnée, à vérifier — Prix : 9 000 – 14 000 € location seule (week-end)",
+  "pool": "incertain",
+  "beds": 11,
+  "lodging": "11 chambres, 32 couchages dans 5 maisons d'hôtes",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 26
  },
  {
   "name": "Château de Massillan",
@@ -3444,6 +3957,36 @@ const VENUES_DATA = [
   "distance": 52
  },
  {
+  "name": "Château de Sannes",
+  "city": "Sannes",
+  "dept": "84",
+  "capacity": 200,
+  "capacityNote": "French Wedding Style : jusqu'à 220 assis ; planner : 200 max ; Bridebook : 70 (incohérent, à vérifier). Distance estimée ~53 km.",
+  "website": "https://frenchweddingstyle.com/wedding-venues/chateau-sannes/",
+  "notes": "Château vigneron du sud Luberon, piscine extérieure, exclusivité totale — Prix : À partir de 15 000 € en haute saison (exclusivité, 2 nuits min.)",
+  "pool": "oui",
+  "beds": 31,
+  "lodging": "31 couchages en 15 chambres (bergerie + maison d'amis)",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 53
+ },
+ {
+  "name": "Le Coulet de Plumes",
+  "city": "Viens",
+  "dept": "84",
+  "capacity": 150,
+  "capacityNote": "Jusqu'à 150 assis sous la grande terrasse avec auvent ; chapiteau possible",
+  "website": "https://www.mariages.net/domaine-mariage/le-coulet-de-plumes--e373451",
+  "notes": "Domaine en zone protégée du Parc du Luberon face au village de Caseneuve, cérémonie sous les pins, fin de soirée 2 h — Prix : Location 3 000 – 3 500 €",
+  "pool": "oui",
+  "beds": 2,
+  "lodging": "2 chambres",
+  "source": "recherche",
+  "status": "toVisit",
+  "distance": 54
+ },
+ {
   "name": "Le Mas Dionysos",
   "city": "La Motte-d'Aigues",
   "dept": "84",
@@ -3562,5 +4105,18 @@ const VENUES_DATA = [
   "source": "recherche",
   "status": "toVisit",
   "distance": 60
+ },
+ {
+  "name": "Le Pavillon (Villa Pavillon St Lambert)",
+  "city": "Luberon (commune non communiquée)",
+  "dept": "84",
+  "capacity": 120,
+  "capacityNote": "120 invités maximum, en extérieur uniquement (chapiteau si pluie)",
+  "website": "https://isleblue.co/villas/vacation-rentals/france/provence/luberon/villa-pavillon-st-lambert",
+  "notes": "Villa d'agence autorisant les mariages ; wedding planner et navettes obligatoires (pas de parking) — Prix : 25 000 € les 3 nuits minimum, nuit suppl. dès 2 500 €",
+  "pool": "incertain",
+  "lodging": "non",
+  "source": "recherche",
+  "status": "toVisit"
  }
 ];

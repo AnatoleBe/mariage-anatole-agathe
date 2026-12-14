@@ -115,6 +115,7 @@ function render() {
     b.hidden = !canSee(b.dataset.go);
   });
   $('#main').innerHTML = VIEWS[ui.route]();
+  restoreDetails();
   const fab = FABS[ui.route];
   $('#fab').hidden = !fab || (ui.route === 'guests' && !!ui.guests.sel);
 }
@@ -136,6 +137,19 @@ function renderSide() {
       ${link(['settings', '⚙️', 'Infos & partage'])}
     </nav>`;
 }
+
+/* Encarts dépliables (« Avancement par thème », « Détails pour le traiteur »…) :
+   ils restent ouverts quand l'écran se rafraîchit (synchro, météo, commentaires) */
+ui.openDetails = ui.openDetails || new Set();
+const detailsKey = (d) => ui.route + '|' + ((d.querySelector('summary') || {}).textContent || '').trim();
+function restoreDetails() {
+  document.querySelectorAll('#main details').forEach((d) => { if (ui.openDetails.has(detailsKey(d))) d.open = true; });
+}
+document.addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (!d.matches || !d.matches('#main details')) return;
+  if (d.open) ui.openDetails.add(detailsKey(d)); else ui.openDetails.delete(detailsKey(d));
+}, true);
 
 function renderSync() {
   const st = Store.status;
@@ -963,7 +977,6 @@ function viewDayof() {
   <div class="filters"><span class="muted small">${S().settings.date ? fdate(S().settings.date, { weekday: 'long', day: 'numeric', month: 'long' }) : ''}</span>
   <span class="row-btns"><button class="btn sm" data-go="live">▶ Mode Jour J</button><button class="btn ghost sm" data-go="contacts">📇 Contacts</button><button class="btn ghost sm" data-a="print">🖨️</button><button class="btn ghost sm" data-a="share-day">${icon('share')} Partager</button></span></div>
   ${weatherCard()}
-  ${sunsetLine() ? `<div class="card mini">${sunsetLine()}</div>` : ''}
   ${albumCard()}
   <div class="timeline">${items.map((x) => `
     <div class="tl" data-a="edit-dayof" data-id="${x.id}"><time>${esc(x.time)}</time>
@@ -1330,7 +1343,7 @@ const ACTIONS = {
   'preview-family': () => { ui.preview = true; go('home'); toast('Aperçu : voici ce que voit la famille'); },
   'preview-off': () => { ui.preview = false; go('settings'); },
   'export-json': () => download(`mariage-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S(), null, 2), 'application/json'),
-  reset: () => { if (confirm('Effacer TOUTES les données ? (y compris pour les personnes synchronisées)\nUne sauvegarde est conservée dans « Sauvegardes & récupération ».')) { Store.replaceAll(Defaults.create()); toast('Réinitialisé — sauvegarde conservée'); } },
+  reset: () => { if (confirm('Effacer TOUTES les données ? (y compris pour les personnes synchronisées)\nUne sauvegarde est conservée dans « Sauvegardes & récupération ».')) { Store.replaceAll(Defaults.create()); applyChecklistUpdates(); applyModuleUpdates(true); applyDayofUpdates(true); toast('Réinitialisé — sauvegarde conservée'); } },
   'bk-now': () => { const n = Store.backups().length; Store.backupNow('Sauvegarde manuelle'); toast(Store.backups().length > n ? 'Sauvegarde enregistrée' : 'Rien de nouveau à sauvegarder'); render(); },
   'bk-restore': (d) => {
     const b = Store.backups()[+d.i]; if (!b) return;
