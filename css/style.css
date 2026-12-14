@@ -471,4 +471,10 @@ legend { font-size: 12.5px; color: var(--muted); font-weight: 500; margin-bottom
 main:has(.selbar) { padding-bottom: calc(160px + var(--safe-b)); }
 .combo-new { margin-top: 6px; }
 
+/* Sauvegardes */
+.bk-list { margin: 8px 0; }
+.bk { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.bk:last-child { border-bottom: 0; }
+.bk .grow small { white-space: normal; }
+
 [hidden] { display: none !important; }

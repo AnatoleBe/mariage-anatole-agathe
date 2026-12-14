@@ -1,16 +1,27 @@
 /* Stockage local + synchronisation temps réel (Firebase Realtime Database via REST/SSE, sans SDK)
  *
- * Structure distante :  weddings/<code>/settings            -> objet
- *                       weddings/<code>/<collection>/<id>   -> un élément
- * Chaque modification écrit uniquement l'élément concerné : deux personnes peuvent
- * modifier des éléments différents en même temps sans s'écraser.
+ * Structure distante :  weddings/<code>/settings              -> objet
+ *                       weddings/<code>/<collection>/<id>     -> un élément
+ *                       weddings/<code>/_deleted/<col>/<id>   -> trace d'une suppression
+ *                       backups/<code>/<AAAA-MM-JJ>           -> sauvegarde quotidienne
+ *
+ * Principe de sécurité : on ne REMPLACE jamais des données, on les FUSIONNE.
+ * - chaque élément porte la date de sa dernière modification (_u) : la plus récente gagne ;
+ * - un même élément saisi sur deux téléphones (même tâche, même invité…) est reconnu par son nom ;
+ * - les suppressions laissent une trace (_deleted) pour ne pas « ressusciter » un élément supprimé ;
+ * - une sauvegarde locale est faite avant toute opération sensible, et une sauvegarde en ligne chaque jour.
  */
 const Store = (() => {
   const LS_DATA = 'wedding-app-data-v1';
   const LS_SYNC = 'wedding-app-sync-v1';
   const LS_QUEUE = 'wedding-app-queue-v1';
+  const LS_BACKUPS = 'wedding-app-backups-v1';
+  const LS_DAY = 'wedding-app-backup-day-v1';
 
   const toArr = (v) => (Array.isArray(v) ? v.filter(Boolean) : v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []);
+  const low = (s) => String(s || '').trim().toLowerCase();
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const today = () => new Date().toISOString().slice(0, 10);
 
   function normItem(col, it) {
     if (col === 'party') it.missions = toArr(it.missions);
@@ -35,6 +46,8 @@ const Store = (() => {
     for (const c of COLLECTIONS) {
       out[c] = s && s[c] !== undefined ? toArr(s[c]).map((it) => normItem(c, it)) : d[c];
     }
+    out._deleted = {};
+    Object.entries((s && s._deleted) || {}).forEach(([c, m]) => { out._deleted[c] = { ...(m || {}) }; });
     return out;
   }
 
@@ -47,18 +60,61 @@ const Store = (() => {
   }
 
   let state = load();
+  if (!state._deleted) state._deleted = {};
   const listeners = [];
   let sync = JSON.parse(localStorage.getItem(LS_SYNC) || 'null'); // {url, code}
   let queue = JSON.parse(localStorage.getItem(LS_QUEUE) || '[]');
   let es = null;
   let status = 'local'; // local | connecting | online | offline
+  let cloudBackup = 'unknown'; // ok | denied | unknown
 
   const persist = () => localStorage.setItem(LS_DATA, JSON.stringify(state));
   const emit = (remote) => listeners.forEach((fn) => fn(remote));
 
+  /* ---------- Sauvegardes locales ---------- */
+  function stats(s) {
+    return {
+      guests: (s.guests || []).length,
+      tasksDone: (s.tasks || []).filter((t) => t.status === 'done').length,
+      expenses: (s.expenses || []).length,
+      vendors: (s.vendors || []).length,
+      notes: (s.notes || []).length,
+      other: ['venues', 'party', 'deco', 'items', 'comments'].reduce((a, c) => a + (s[c] || []).length, 0),
+    };
+  }
+  /* Y a-t-il autre chose que les valeurs de départ ? */
+  function hasUserData(s) {
+    const st = stats(s);
+    return st.guests + st.tasksDone + st.expenses + st.vendors + st.notes + st.other > 0
+      || (s.tasks || []).some((t) => t.status && t.status !== 'todo') || !!(s.settings && (s.settings.date || num0(s.settings.budget)));
+  }
+  const num0 = (v) => +v || 0;
+
+  function readBackups() { try { return JSON.parse(localStorage.getItem(LS_BACKUPS) || '[]'); } catch (e) { return []; } }
+  function backup(reason, data = state) {
+    if (!hasUserData(data)) return;
+    const list = readBackups();
+    const json = JSON.stringify(data);
+    if (list[0] && JSON.stringify(list[0].data) === json) return;
+    list.unshift({ at: new Date().toISOString(), reason, stats: stats(data), data: clone(data) });
+    while (list.length > 10) list.pop();
+    for (;;) {
+      try { localStorage.setItem(LS_BACKUPS, JSON.stringify(list)); return; } catch (e) {
+        if (list.length <= 2) return; list.pop(); // mémoire pleine : on garde les plus récentes
+      }
+    }
+  }
+  function dailyBackup() {
+    if (localStorage.getItem(LS_DAY) === today()) return;
+    backup('Sauvegarde du jour');
+    localStorage.setItem(LS_DAY, today());
+  }
+  dailyBackup();
+
   /* ---------- API de mutation ---------- */
   function upsert(col, item) {
     if (!item.id) item.id = uid();
+    item._u = Date.now();
     const list = state[col];
     const i = list.findIndex((x) => x.id === item.id);
     if (i >= 0) list[i] = item; else list.push(item);
@@ -67,16 +123,26 @@ const Store = (() => {
     return item;
   }
 
+  function tomb(col, item) {
+    const t = { at: Date.now(), key: NATURAL[col] ? NATURAL[col](item) || '' : '' };
+    (state._deleted[col] = state._deleted[col] || {})[item.id] = t;
+    remote('PUT', `_deleted/${col}/${item.id}`, t);
+  }
+
   function remove(col, id) {
+    const it = state[col].find((x) => x.id === id);
     state[col] = state[col].filter((x) => x.id !== id);
+    if (it) tomb(col, it);
     persist(); emit(false);
     remote('DELETE', `${col}/${id}`);
   }
 
   /* Modifications groupées : un seul rafraîchissement de l'écran */
   function upsertMany(col, items) {
+    const now = Date.now();
     items.forEach((item) => {
       if (!item.id) item.id = uid();
+      item._u = now;
       const list = state[col];
       const i = list.findIndex((x) => x.id === item.id);
       if (i >= 0) list[i] = item; else list.push(item);
@@ -87,6 +153,7 @@ const Store = (() => {
 
   function removeMany(col, ids) {
     const set = new Set(ids);
+    state[col].filter((x) => set.has(x.id)).forEach((it) => tomb(col, it));
     state[col] = state[col].filter((x) => !set.has(x.id));
     persist(); emit(false);
     ids.forEach((id) => remote('DELETE', `${col}/${id}`));
@@ -98,20 +165,168 @@ const Store = (() => {
     remote('PATCH', 'settings', patch);
   }
 
+  /* Remise à zéro volontaire (bouton « Tout réinitialiser ») : sauvegarde d'abord */
   function replaceAll(data) {
+    backup('Avant réinitialisation');
+    const old = state;
     state = normalize(data);
+    COLLECTIONS.forEach((c) => old[c].forEach((it) => {
+      if (!state[c].some((x) => x.id === it.id)) (state._deleted[c] = state._deleted[c] || {})[it.id] = { at: Date.now(), key: NATURAL[c] ? NATURAL[c](it) || '' : '' };
+    }));
     persist(); emit(false);
     if (sync) uploadAll();
   }
 
-  /* ---------- Synchronisation ---------- */
-  const base = () => `${sync.url.replace(/\/+$/, '')}/weddings/${encodeURIComponent(sync.code)}`;
+  /* ---------- Fusion ---------- */
+  /* Clé « naturelle » : reconnaît le même élément saisi sur deux appareils (identifiants différents) */
+  const NATURAL = {
+    tasks: (x) => x.title && 't|' + low(x.title),
+    dayof: (x) => x.title && (x.time || '') + '|' + low(x.title),
+    guests: (x) => (x.first || x.last) && low(x.first) + '|' + low(x.last),
+    tables: (x) => x.name && low(x.name),
+    expenses: (x) => x.label && low(x.label) + '|' + low(x.cat),
+    vendors: (x) => x.name && low(x.name) + '|' + low(x.cat),
+    venues: (x) => x.name && low(x.name),
+    party: (x) => x.name && low(x.name),
+    deco: (x) => x.title && low(x.title) + '|' + low(x.zone),
+    notes: (x) => x.title && low(x.title),
+    modules: (x) => x.name && low(x.name),
+    items: (x) => x.title && (x.module || '') + '|' + low(x.title),
+    invites: () => '',
+    comments: (x) => x.at && (x.author || '') + '|' + x.at,
+  };
+  const ORDER = ['modules', 'venues', 'vendors', 'tables', 'guests', ...COLLECTIONS.filter((c) => !['modules', 'venues', 'vendors', 'tables', 'guests', 'comments'].includes(c)), 'comments'];
 
-  function toRemote() {
-    const o = { settings: state.settings };
+  /* Quand aucune date ne départage, on garde la version la plus « remplie » */
+  function richness(x) {
+    let n = 0;
+    Object.entries(x).forEach(([k, v]) => {
+      if (k === 'id' || k === '_u') return;
+      if (Array.isArray(v) ? v.length : v !== '' && v !== null && v !== undefined && v !== false) n++;
+    });
+    if (x.status && !['todo', ''].includes(x.status)) n += 5;
+    if (x.rsvp && x.rsvp !== 'pending') n += 3;
+    return n;
+  }
+  /* Élément de départ jamais modifié (tâche ou moment du jour J pré-rempli) */
+  function pristine(c, x) {
+    if (x._u) return false;
+    if (c === 'tasks') return (!x.status || x.status === 'todo') && !x.notes && (!x.who || x.who === 'both') && !x.dueDate;
+    if (c === 'dayof') return !x.who && !x.notes;
+    return false;
+  }
+  function pick(r, l, c) {
+    const ru = r._u || 0; const lu = l._u || 0;
+    if (ru !== lu) return lu > ru ? l : r;
+    if (pristine(c, l)) return r;
+    if (pristine(c, r)) return l;
+    return richness(l) > richness(r) ? l : r;
+  }
+  const emptyVal = (v) => v === '' || v === null || v === undefined || v === 0 || (Array.isArray(v) && !v.length);
+
+  /* Fusionne deux états complets. revive = restauration volontaire : on efface les traces de suppression */
+  function mergeStates(local, remoteS, { revive = false } = {}) {
+    const out = { _deleted: {} };
+    // traces de suppression : union
+    [remoteS._deleted || {}, local._deleted || {}].forEach((d) => Object.entries(d).forEach(([c, m]) => Object.entries(m || {}).forEach(([id, t]) => {
+      const cur = ((out._deleted[c] = out._deleted[c] || {})[id]);
+      if (!cur || (t.at || 0) > (cur.at || 0)) out._deleted[c][id] = t;
+    })));
+    if (revive) COLLECTIONS.forEach((c) => (local[c] || []).forEach((it) => { if (out._deleted[c]) delete out._deleted[c][it.id]; }));
+    const idMaps = {};
+    for (const c of ORDER) {
+      const dead = out._deleted[c] || {};
+      const deadKeys = new Map(Object.values(dead).filter((t) => t.key).map((t) => [t.key, t.at || 0]));
+      const map = new Map();
+      const byKey = new Map();
+      (remoteS[c] || []).forEach((r) => { if (!dead[r.id]) { map.set(r.id, r); const k = NATURAL[c](r); if (k) byKey.set(k, r.id); } });
+      idMaps[c] = {};
+      for (const l0 of local[c] || []) {
+        if (dead[l0.id]) continue;
+        const l = remap(c, l0, idMaps);
+        const k = NATURAL[c](l);
+        if (map.has(l.id)) { map.set(l.id, pick(map.get(l.id), l, c)); continue; }
+        if (k && byKey.has(k)) {
+          const rid = byKey.get(k);
+          idMaps[c][l.id] = rid;
+          map.set(rid, { ...pick(map.get(rid), l, c), id: rid });
+          continue;
+        }
+        if (k && deadKeys.has(k) && (l._u || 0) <= deadKeys.get(k)) continue; // supprimé ailleurs
+        map.set(l.id, l);
+      }
+      out[c] = [...map.values()].map((it) => normItem(c, it));
+    }
+    // références internes : on remet à jour les identifiants fusionnés
+    COLLECTIONS.forEach((c) => { out[c] = out[c].map((it) => remap(c, it, idMaps)); });
+    // réglages : ceux de la base, complétés par ceux du téléphone quand ils manquent
+    const rs = remoteS.settings || {}; const ls = local.settings || {};
+    out.settings = { ...rs };
+    Object.keys(ls).forEach((k) => {
+      if (['familyHidden', 'hiddenModules', 'useTheme'].includes(k) && k in rs) return;
+      if (emptyVal(rs[k]) && !emptyVal(ls[k])) out.settings[k] = ls[k];
+    });
+    ['palette', 'moodboard'].forEach((k) => { out.settings[k] = [...new Set([...toArr(rs[k]), ...toArr(ls[k])])]; });
+    normSettings(out.settings);
+    return out;
+  }
+
+  function remap(c, it, idMaps) {
+    const m = (col, id) => (id && idMaps[col] && idMaps[col][id]) || id;
+    const x = { ...it };
+    if (c === 'guests') {
+      x.parents = toArr(x.parents).map((id) => m('guests', id));
+      x.avoid = toArr(x.avoid).map((id) => m('guests', id));
+      if (x.partner) x.partner = m('guests', x.partner);
+      if (x.table) x.table = m('tables', x.table);
+    }
+    if (c === 'items' && x.module) x.module = m('modules', x.module);
+    if (c === 'expenses' && x.vendor) x.vendor = m('vendors', x.vendor);
+    if (c === 'vendors' && x.venue) x.venue = m('venues', x.venue);
+    if (c === 'comments' && x.target) { const [col, id] = x.target.split(':'); x.target = col + ':' + m(col, id); }
+    return x;
+  }
+
+  /* Envoie à la base uniquement ce qui diffère (jamais d'écrasement global) */
+  function pushDiff(merged, remoteS) {
+    COLLECTIONS.forEach((c) => {
+      const rmap = new Map((remoteS[c] || []).map((x) => [x.id, JSON.stringify(x)]));
+      merged[c].forEach((it) => { if (rmap.get(it.id) !== JSON.stringify(it)) remote('PUT', `${c}/${it.id}`, it); });
+      const keep = new Set(merged[c].map((x) => x.id));
+      (remoteS[c] || []).forEach((r) => { if (!keep.has(r.id)) remote('DELETE', `${c}/${r.id}`); });
+    });
+    Object.entries(merged._deleted).forEach(([c, m]) => Object.entries(m).forEach(([id, t]) => {
+      const r = remoteS._deleted && remoteS._deleted[c] && remoteS._deleted[c][id];
+      if (!r || JSON.stringify(r) !== JSON.stringify(t)) remote('PUT', `_deleted/${c}/${id}`, t);
+    }));
+    Object.entries((remoteS._deleted) || {}).forEach(([c, m]) => Object.keys(m || {}).forEach((id) => {
+      if (!merged._deleted[c] || !merged._deleted[c][id]) remote('DELETE', `_deleted/${c}/${id}`);
+    }));
+    const patch = {};
+    Object.keys(merged.settings).forEach((k) => {
+      if (JSON.stringify(merged.settings[k]) !== JSON.stringify((remoteS.settings || {})[k])) patch[k] = merged.settings[k];
+    });
+    if (Object.keys(patch).length) remote('PATCH', 'settings', patch);
+  }
+
+  /* Importer un fichier ou restaurer une sauvegarde : fusion, jamais remplacement */
+  function mergeIn(data, { revive = true } = {}) {
+    backup('Avant restauration');
+    const before = clone(state);
+    state = mergeStates(normalize(data), state, { revive });
+    persist(); emit(false);
+    if (sync) pushDiff(state, before);
+  }
+
+  /* ---------- Synchronisation ---------- */
+  const root = () => sync.url.replace(/\/+$/, '');
+  const base = () => `${root()}/weddings/${encodeURIComponent(sync.code)}`;
+
+  function toRemote(s = state) {
+    const o = { settings: s.settings, _deleted: s._deleted };
     for (const c of COLLECTIONS) {
       o[c] = {};
-      state[c].forEach((it) => { o[c][it.id] = it; });
+      s[c].forEach((it) => { o[c][it.id] = it; });
     }
     return o;
   }
@@ -146,9 +361,34 @@ const Store = (() => {
     }
   }
 
+  /* Base vide : on y dépose le contenu de ce téléphone */
   function uploadAll() {
     queue = [];
     remote('PUT', '', toRemote());
+  }
+
+  /* Sauvegarde en ligne quotidienne (backups/<code>/<jour>) — nécessite la règle « backups » */
+  async function cloudDaily() {
+    if (!sync || !hasUserData(state)) return;
+    const key = 'wedding-app-cloud-day-v1';
+    if (localStorage.getItem(key) === today() + sync.code) return;
+    try {
+      const res = await fetch(`${root()}/backups/${encodeURIComponent(sync.code)}/${today()}.json`, { method: 'PUT', body: JSON.stringify(toRemote()) });
+      cloudBackup = res.ok ? 'ok' : 'denied';
+      if (res.ok) localStorage.setItem(key, today() + sync.code);
+    } catch (e) { /* hors ligne : on réessaiera */ }
+  }
+  async function listCloudBackups() {
+    if (!sync) return [];
+    const res = await fetch(`${root()}/backups/${encodeURIComponent(sync.code)}.json?shallow=true`);
+    if (!res.ok) { cloudBackup = 'denied'; throw new Error('HTTP ' + res.status); }
+    cloudBackup = 'ok';
+    return Object.keys((await res.json()) || {}).sort().reverse();
+  }
+  async function restoreCloudBackup(day) {
+    const res = await fetch(`${root()}/backups/${encodeURIComponent(sync.code)}/${day}.json`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    mergeIn(await res.json());
   }
 
   function setStatus(s) { status = s; emit(true); }
@@ -156,14 +396,30 @@ const Store = (() => {
   function applyRemote(path, data) {
     const parts = path.split('/').filter(Boolean);
     if (!parts.length) {
-      if (data === null) { uploadAll(); return; } // base vide : on publie nos données
-      state = normalize(data);
+      if (data === null) {
+        uploadAll(); // base vide : on y dépose le contenu de ce téléphone
+      } else {
+        // Premier contact ou reconnexion : FUSION, jamais remplacement
+        const remoteS = normalize(data);
+        if (hasUserData(state) && JSON.stringify(toRemote(state)) !== JSON.stringify(toRemote(remoteS))) backup('Avant synchronisation');
+        const merged = mergeStates(state, remoteS);
+        state = merged;
+        pushDiff(merged, remoteS);
+      }
+      cloudDaily();
     } else {
       const [key, id, ...rest] = parts;
       if (key === 'settings') {
         if (!id) state.settings = Object.assign(Defaults.settings(), data || {});
         else setDeep(state.settings, [id, ...rest], data);
         normSettings(state.settings);
+      } else if (key === '_deleted') {
+        if (!id) state._deleted = data || {};
+        else if (!rest.length) state._deleted[id] = data || {};
+        else {
+          (state._deleted[id] = state._deleted[id] || {});
+          if (data === null) delete state._deleted[id][rest[0]]; else state._deleted[id][rest[0]] = data;
+        }
       } else if (COLLECTIONS.includes(key)) {
         if (!id) state[key] = toArr(data).map((it) => normItem(key, it));
         else {
@@ -210,11 +466,13 @@ const Store = (() => {
   }
 
   function configureSync(cfg) {
-    sync = cfg && cfg.url && cfg.code ? { url: cfg.url.trim(), code: cfg.code.trim() } : null;
+    backup('Avant changement de synchronisation');
+    const next = cfg && cfg.url && cfg.code ? { url: cfg.url.trim(), code: cfg.code.trim() } : null;
+    const same = sync && next && sync.url === next.url && sync.code === next.code;
+    sync = next;
     if (sync) localStorage.setItem(LS_SYNC, JSON.stringify(sync));
     else localStorage.removeItem(LS_SYNC);
-    queue = [];
-    localStorage.setItem(LS_QUEUE, '[]');
+    if (!same) { queue = []; localStorage.setItem(LS_QUEUE, '[]'); }
     connect();
   }
 
@@ -224,7 +482,10 @@ const Store = (() => {
     get state() { return state; },
     get status() { return status; },
     get sync() { return sync; },
+    get cloudBackup() { return cloudBackup; },
     onChange: (fn) => listeners.push(fn),
-    upsert, remove, upsertMany, removeMany, setSettings, replaceAll, configureSync, connect, uploadAll,
+    upsert, remove, upsertMany, removeMany, setSettings, replaceAll, mergeIn, configureSync, connect, uploadAll,
+    backups: readBackups, backupNow: backup, stats, listCloudBackups, restoreCloudBackup,
+    _merge: mergeStates, // utilisé par les tests
   };
 })();

@@ -54,6 +54,12 @@ Sans cette étape, l'appli fonctionne mais les données restent sur chaque tél�
            ".read": "$code.length >= 12",
            ".write": "$code.length >= 12"
          }
+       },
+       "backups": {
+         "$code": {
+           ".read": "$code.length >= 12",
+           ".write": "$code.length >= 12"
+         }
        }
      }
    }

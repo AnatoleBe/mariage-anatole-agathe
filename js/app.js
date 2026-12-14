@@ -319,7 +319,7 @@ function guestRow(g) {
   const kids = child ? [] : childrenOf(g);
   const info = child
     ? [par.length ? 'Enfant de ' + par.map((p) => p.first).join(' & ') : 'Enfant', ageText(g)]
-    : [side, kids.length ? `👶 ${kids.length} enfant${kids.length > 1 ? 's' : ''}${kids.some(hasAge) ? ' (' + kids.map((k) => hasAge(k) ? ageText(k) : '?').join(', ') + ')' : ''}` : ''];
+    : [side, partnerOf(g) ? '💑 avec ' + partnerOf(g).first : '', kids.length ? `👶 ${kids.length} enfant${kids.length > 1 ? 's' : ''}${kids.some(hasAge) ? ' (' + kids.map((k) => hasAge(k) ? ageText(k) : '?').join(', ') + ')' : ''}` : ''];
   const sel = ui.guests.sel;
   const on = sel && sel.has(g.id);
   return `<div class="row ${child ? 'child' : ''} ${on ? 'selected' : ''}" data-a="${sel ? 'gsel-toggle' : 'edit-guest'}" data-id="${g.id}">
@@ -354,7 +354,11 @@ function viewGuests() {
     seen.add(g.id);
     const k = key || g.group || 'Sans groupe';
     (groups[k] = groups[k] || []).push(g);
-    if (f.filter !== 'kids') list.filter((c) => (c.parents || []).includes(g.id)).forEach((c) => place(c, k));
+    if (f.filter !== 'kids') {
+      const pt = g.partner && list.find((x) => x.id === g.partner && !isChild(x));
+      if (pt) place(pt, k);
+      list.filter((c) => (c.parents || []).includes(g.id)).forEach((c) => place(c, k));
+    }
   };
   list.filter((g) => f.filter === 'kids' || !(g.parents || []).some((p) => inList.has(p))).forEach((g) => place(g));
   list.forEach((g) => place(g));
@@ -418,9 +422,12 @@ function guestForm(g, preset = {}) {
     const out = { ...g, ...v, seat: v.table === g.table ? g.seat ?? '' : '' };
     if (hasAge(out) && num(out.age) < 18 && out.type === 'Adulte') out.type = num(out.age) < 3 ? 'Bébé' : 'Enfant';
     if ((out.parents || []).length && out.type === 'Adulte' && !hasAge(out)) out.type = 'Enfant';
-    if (!isChild(out)) { out.age = ''; out.parents = []; }
+    if (!isChild(out)) { out.age = ''; out.parents = []; } else out.partner = '';
     ui.lastGroup = out.group;
-    return Store.upsert('guests', out);
+    const prev = g.partner || '';
+    const saved = Store.upsert('guests', out);
+    linkPartner(saved, prev);
+    return saved;
   };
   const groups = guestGroups();
   openForm({
@@ -433,6 +440,7 @@ function guestForm(g, preset = {}) {
       { k: 'type', l: 'Adulte / enfant', type: 'select', opts: REF.guestTypes, half: true },
       { k: 'age', l: 'Âge de l\'enfant (le jour J)', type: 'number', half: true },
       { k: 'parents', l: 'Enfant de (parents invités)', type: 'multi', opts: adults.map((x) => [x.id, guestName(x)]) },
+      { k: 'partner', l: 'Conjoint(e) / partenaire', type: 'select', opts: [['', '— Aucun —'], ...adults.map((x) => [x.id, guestName(x) + (x.partner && x.partner !== g.id && find('guests', x.partner) ? ' (déjà en couple)' : '')])] },
       { k: 'group', l: 'Groupe / foyer', type: 'combo', opts: groups, newLabel: '➕ Créer un nouveau groupe…', placeholder: 'Nom du nouveau groupe (ex. Famille Martin)' },
       { k: 'rsvp', l: 'Réponse', type: 'select', opts: REF.rsvp },
       { k: 'events', l: 'Invité à', type: 'checks', opts: REF.guestEvents },
@@ -450,18 +458,50 @@ function guestForm(g, preset = {}) {
       { k: 'notes', l: 'Notes', type: 'textarea' },
     ],
     onSave: (v) => { save(v); },
-    onDelete: isNew ? null : () => Store.remove('guests', g.id),
+    onDelete: isNew ? null : () => {
+      const p = g.partner && find('guests', g.partner);
+      if (p && p.partner === g.id) Store.upsert('guests', { ...p, partner: '' });
+      Store.remove('guests', g.id);
+    },
     saveAndNew: isNew ? () => guestForm() : null,
+    extras: [isChild(g) || partnerOf(g) ? null : {
+      label: '💑 Ajouter son conjoint / sa conjointe',
+      fn: (v) => {
+        const p = save(v);
+        if (isChild(p) || partnerOf(p)) return;
+        setTimeout(() => guestForm(null, { last: p.last, side: p.side, group: p.group, rsvp: p.rsvp, events: p.events, type: 'Adulte', partner: p.id }), 300);
+      },
+    }],
     extra: isChild(g) ? null : {
       label: '👶 Ajouter un enfant de cet invité',
       fn: (v) => {
         const p = save(v);
         if (isChild(p)) return;
-        const other = (p.parents || []).length ? [] : S().guests.filter((x) => x.id !== p.id && !isChild(x) && x.last && x.last === p.last && x.group === p.group).slice(0, 1).map((x) => x.id);
+        const other = partnerOf(p) ? [p.partner] : S().guests.filter((x) => x.id !== p.id && !isChild(x) && x.last && x.last === p.last && x.group === p.group).slice(0, 1).map((x) => x.id);
         setTimeout(() => guestForm(null, { last: p.last, side: p.side, group: p.group, rsvp: p.rsvp, events: p.events, type: 'Enfant', parents: [p.id, ...other] }), 300);
       },
     },
   });
+}
+
+const partnerOf = (g) => (g && g.partner ? find('guests', g.partner) : null);
+
+/* Lien de couple toujours réciproque : A ↔ B */
+function linkPartner(saved, prev) {
+  const updates = [];
+  if (prev && prev !== saved.partner) {
+    const old = find('guests', prev);
+    if (old && old.partner === saved.id) updates.push({ ...old, partner: '' });
+  }
+  if (saved.partner) {
+    const p = find('guests', saved.partner);
+    if (p && p.partner !== saved.id) {
+      const ex = p.partner && find('guests', p.partner);
+      if (ex && ex.id !== saved.id && ex.partner === p.id) updates.push({ ...ex, partner: '' });
+      updates.push({ ...p, partner: saved.id });
+    }
+  }
+  if (updates.length) Store.upsertMany('guests', updates);
 }
 
 function guestGroups() {
@@ -519,8 +559,8 @@ function bulkGuests() {
 }
 
 function exportGuests() {
-  const cols = ['Prénom', 'Nom', 'Côté', 'Groupe', 'Adulte / enfant', 'Âge', 'Enfant de', 'Réponse', 'Invité à', 'Régime', 'Table', 'Téléphone', 'E-mail', 'Adresse', 'Notes'];
-  const rows = S().guests.map((g) => [g.first, g.last, label(sideOptions(), g.side), g.group, g.type, hasAge(g) ? num(g.age) : '', parentsOf(g).map(guestName).join(' & '), label(REF.rsvp, g.rsvp),
+  const cols = ['Prénom', 'Nom', 'Côté', 'Groupe', 'Conjoint(e)', 'Adulte / enfant', 'Âge', 'Enfant de', 'Réponse', 'Invité à', 'Régime', 'Table', 'Téléphone', 'E-mail', 'Adresse', 'Notes'];
+  const rows = S().guests.map((g) => [g.first, g.last, label(sideOptions(), g.side), g.group, partnerOf(g) ? guestName(partnerOf(g)) : '', g.type, hasAge(g) ? num(g.age) : '', parentsOf(g).map(guestName).join(' & '), label(REF.rsvp, g.rsvp),
     (g.events || []).join(', '), g.diet, (S().tables.find((t) => t.id === g.table) || {}).name, g.phone, g.email, g.address, g.notes]);
   const csv = [cols, ...rows].map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
   download('invites.csv', '﻿' + csv, 'text/csv');
@@ -977,13 +1017,34 @@ function viewSettings() {
     <button class="btn ghost full" data-a="preview-family">👀 Voir l'appli comme la famille</button>
   </div>
 
-  <h2 class="h">Sauvegarde</h2>
+  <h2 class="h">Sauvegardes &amp; récupération</h2>
+  <div class="card">
+    <p class="small muted">L'appli garde automatiquement les 10 dernières versions de vos données sur ce téléphone (une par jour et avant chaque synchronisation)${Store.sync ? ', plus une copie par jour en ligne' : ''}.
+    Restaurer une version la <b>fusionne</b> avec les données actuelles : rien n'est jamais effacé.</p>
+    ${Store.cloudBackup === 'denied' ? '<p class="warn small">☁️ Sauvegarde en ligne bloquée : ajoutez la règle « backups » dans Firebase (voir le README).</p>' : ''}
+    <div class="bk-list">${Store.backups().map((b, i) => `<div class="bk">
+      <div class="grow"><b>${new Date(b.at).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>
+      <small>${esc(b.reason)} · ${statsText(b.stats)}</small></div>
+      <button class="btn sm light" data-a="bk-restore" data-i="${i}">Restaurer</button>
+      <button class="icbtn" data-a="bk-export" data-i="${i}" aria-label="Télécharger">⬇</button></div>`).join('') || '<p class="muted small">Aucune sauvegarde pour l\'instant (elles apparaissent dès que vous saisissez des données).</p>'}</div>
+    <div class="row-btns">
+      <button class="btn ghost sm" data-a="bk-now">💾 Sauvegarder maintenant</button>
+      ${Store.sync ? '<button class="btn ghost sm" data-a="bk-cloud">☁️ Sauvegardes en ligne</button>' : ''}
+    </div>
+  </div>
   <div class="card row-btns">
     <button class="btn ghost" data-a="export-json">Exporter (JSON)</button>
     <button class="btn ghost" data-a="export-ics">📅 Agenda (.ics)</button>
     <label class="btn ghost">Importer<input type="file" accept="application/json" data-c="import" hidden></label>
   </div>
   <button class="btn danger full" data-a="reset">Tout réinitialiser</button>`;
+}
+
+function statsText(s) {
+  if (!s) return '';
+  return [`${s.guests} invité${s.guests > 1 ? 's' : ''}`, `${s.tasksDone} tâche${s.tasksDone > 1 ? 's' : ''} validée${s.tasksDone > 1 ? 's' : ''}`,
+    `${s.expenses} dépense${s.expenses > 1 ? 's' : ''}`, s.vendors ? `${s.vendors} prestataire${s.vendors > 1 ? 's' : ''}` : '', s.notes ? `${s.notes} note${s.notes > 1 ? 's' : ''}` : '']
+    .filter(Boolean).join(' · ');
 }
 
 function settingsForm() {
@@ -1018,7 +1079,8 @@ function settingsForm() {
 }
 
 /* ---------- Moteur de formulaires (bottom sheet) ---------- */
-function openForm({ title, fields, value = {}, onSave, onDelete, extra, saveAndNew, thread }) {
+function openForm({ title, fields, value = {}, onSave, onDelete, extra, extras = [], saveAndNew, thread }) {
+  const more = [...extras, ...(extra ? [extra] : [])].filter(Boolean);
   const sheet = $('#sheet');
   sheetGen++;
   const opt = (o) => (Array.isArray(o) ? o : [o, o]);
@@ -1059,7 +1121,7 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, saveAndN
       <div class="sheet-body">
         ${fields.map(field).join('')}
         ${saveAndNew ? '<button type="button" class="btn light full" data-again>Enregistrer et ajouter un autre</button>' : ''}
-        ${extra ? `<button type="button" class="btn light full" data-extra>${esc(extra.label)}</button>` : ''}
+        ${more.map((x, i) => `<button type="button" class="btn light full" data-extra="${i}">${esc(x.label)}</button>`).join('')}
         ${thread ? threadHtml(thread) : ''}
         ${onDelete ? '<button type="button" class="btn danger full" data-del>Supprimer</button>' : ''}
       </div>
@@ -1089,7 +1151,7 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, saveAndN
   sheet.onclick = (e) => {
     if (e.target.closest('[data-close]')) closeSheet();
     else if (e.target.closest('[data-del]')) { if (confirm('Supprimer définitivement ?')) { onDelete(); closeSheet(); } }
-    else if (e.target.closest('[data-extra]')) { if (valid()) { const v = read(); closeSheet(); extra.fn(v); } }
+    else if (e.target.closest('[data-extra]')) { if (valid()) { const v = read(); closeSheet(); more[+e.target.closest('[data-extra]').dataset.extra].fn(v); } }
     else if (e.target.closest('[data-again]')) { if (valid()) { onSave(read()); toast('Enregistré'); saveAndNew(); } }
     else if (e.target.closest('[data-csend]')) sendComment();
     else if (e.target.closest('[data-cdel]')) { if (confirm('Supprimer ce commentaire ?')) { Store.remove('comments', e.target.closest('[data-cdel]').dataset.cdel); refreshThread(); } }
@@ -1187,7 +1249,23 @@ const ACTIONS = {
   'preview-family': () => { ui.preview = true; go('home'); toast('Aperçu : voici ce que voit la famille'); },
   'preview-off': () => { ui.preview = false; go('settings'); },
   'export-json': () => download(`mariage-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S(), null, 2), 'application/json'),
-  reset: () => { if (confirm('Effacer TOUTES les données ? (y compris pour les personnes synchronisées)')) { Store.replaceAll(Defaults.create()); toast('Réinitialisé'); } },
+  reset: () => { if (confirm('Effacer TOUTES les données ? (y compris pour les personnes synchronisées)\nUne sauvegarde est conservée dans « Sauvegardes & récupération ».')) { Store.replaceAll(Defaults.create()); toast('Réinitialisé — sauvegarde conservée'); } },
+  'bk-now': () => { const n = Store.backups().length; Store.backupNow('Sauvegarde manuelle'); toast(Store.backups().length > n ? 'Sauvegarde enregistrée' : 'Rien de nouveau à sauvegarder'); render(); },
+  'bk-restore': (d) => {
+    const b = Store.backups()[+d.i]; if (!b) return;
+    if (confirm(`Restaurer la version du ${new Date(b.at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} ?\n${statsText(b.stats)}\n\nElle sera FUSIONNÉE avec les données actuelles : rien n'est effacé.`)) { Store.mergeIn(b.data); toast('Version restaurée'); }
+  },
+  'bk-export': (d) => { const b = Store.backups()[+d.i]; if (b) download(`mariage-sauvegarde-${b.at.slice(0, 16).replace(/[:T]/g, '-')}.json`, JSON.stringify(b.data, null, 2), 'application/json'); },
+  'bk-cloud': async () => {
+    try {
+      const days = await Store.listCloudBackups();
+      if (!days.length) { toast('Aucune sauvegarde en ligne pour l\'instant'); return; }
+      openChoice({ title: 'Sauvegardes en ligne', dots: false, options: days.map((x) => [x, '☁️ ' + fdate(x, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })]), onPick: async (day) => {
+        if (!confirm(`Restaurer la sauvegarde en ligne du ${fdate(day)} ?\nElle sera FUSIONNÉE avec les données actuelles : rien n'est effacé.`)) return;
+        try { await Store.restoreCloudBackup(day); toast('Sauvegarde en ligne restaurée'); } catch (e) { toast('Restauration impossible : ' + e.message); }
+      } });
+    } catch (e) { toast('Sauvegardes en ligne indisponibles : mettez à jour les règles Firebase (README)'); render(); }
+  },
 };
 
 async function share(text, copy = text) {
@@ -1229,7 +1307,7 @@ document.addEventListener('change', (e) => {
   if (c === 'mod-hide') Store.setSettings({ hiddenModules: [...document.querySelectorAll('[data-c="mod-hide"]:not(:checked)')].map((i) => i.value).join(',') });
   if (c === 'import') {
     const file = e.target.files[0]; if (!file) return;
-    file.text().then((t) => { if (confirm('Remplacer toutes les données par ce fichier ?')) { Store.replaceAll(JSON.parse(t)); toast('Données importées'); } })
+    file.text().then((t) => { if (confirm('Fusionner ce fichier avec les données actuelles ?\nRien n\'est effacé : les éléments manquants sont ajoutés.')) { Store.mergeIn(JSON.parse(t)); toast('Données importées et fusionnées'); } })
       .catch(() => toast('Fichier invalide'));
   }
 });
@@ -1277,7 +1355,7 @@ window.addEventListener('DOMContentLoaded', function init() {
   if (h.startsWith('join=')) {
     try {
       const cfg = JSON.parse(decodeURIComponent(escape(atob(h.slice(5)))));
-      if (confirm('Rejoindre l\'organisation partagée de ce mariage ?\nLes données de cet appareil seront remplacées par les données partagées.')) {
+      if (confirm('Rejoindre l\'organisation partagée de ce mariage ?\nLes données déjà présentes sur ce téléphone seront fusionnées avec les données partagées : rien n\'est perdu.')) {
         localStorage.setItem(PROFILE_KEY, cfg.p === 'family' ? 'family' : 'couple');
         Store.configureSync(cfg); toast('Vous êtes connecté·e au mariage !');
       }
