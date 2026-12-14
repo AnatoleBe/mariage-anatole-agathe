@@ -68,6 +68,11 @@ const Store = (() => {
   let es = null;
   let status = 'local'; // local | connecting | online | offline
   let cloudBackup = 'unknown'; // ok | denied | unknown
+  let ready = !sync; // données partagées reçues au moins une fois depuis l'ouverture
+  const readyFns = [];
+  let lastRx = 0; let lastErr = ''; let mode = 'sse'; // sse = temps réel, rest = relève régulière
+  /* Règles fournies par l'appli : élément pré-rempli jamais modifié, référence d'origine d'un élément importé */
+  const hooks = { pristine: () => false, ref: () => '' };
 
   const persist = () => localStorage.setItem(LS_DATA, JSON.stringify(state));
   const emit = (remote) => listeners.forEach((fn) => fn(remote));
@@ -132,7 +137,8 @@ const Store = (() => {
 
   function tomb(col, item) {
     const t = { at: Date.now(), key: NATURAL[col] ? NATURAL[col](item) || '' : '' };
-    if (item.dataKey) t.ref = item.dataKey; // élément venu d'une liste fournie : ne plus le reproposer
+    const ref = item.dataKey || hooks.ref(col, item); // élément venu d'une liste fournie : ne plus le reproposer
+    if (ref) t.ref = ref;
     (state._deleted[col] = state._deleted[col] || {})[item.id] = t;
     remote('PUT', `_deleted/${col}/${item.id}`, t);
   }
@@ -146,18 +152,27 @@ const Store = (() => {
   }
 
   /* Modifications groupées : un seul rafraîchissement de l'écran */
-  function upsertMany(col, items) {
+  /* seed = élément pré-rempli (étapes, modules, lieux de la liste) : il ne doit jamais
+     écraser une donnée saisie ailleurs → date « ancienne » et pas d'envoi avant d'avoir reçu la base */
+  function upsertMany(col, items, { seed = false } = {}) {
     const now = Date.now();
     items.forEach((item) => {
       if (!item.id) item.id = uid();
-      item._u = now;
+      item._u = seed ? 1 : now;
       revive(col, item.id);
       const list = state[col];
       const i = list.findIndex((x) => x.id === item.id);
       if (i >= 0) list[i] = item; else list.push(item);
     });
     persist(); emit(false);
-    items.forEach((item) => remote('PUT', `${col}/${item.id}`, item));
+    if (!seed || ready) items.forEach((item) => remote('PUT', `${col}/${item.id}`, item));
+  }
+
+  /* Oublie des traces de suppression (ex. lieu supprimé que l'on remet volontairement) */
+  function forget(col, test) {
+    const m = state._deleted[col] || {};
+    Object.entries(m).forEach(([id, t]) => { if (test(t || {})) { delete m[id]; remote('DELETE', `_deleted/${col}/${id}`); } });
+    persist(); emit(false);
   }
 
   function removeMany(col, ids) {
@@ -226,6 +241,10 @@ const Store = (() => {
   }
   function pick(r, l, c) {
     const ru = r._u || 0; const lu = l._u || 0;
+    // un élément pré-rempli resté intact ne l'emporte jamais sur une saisie (tâche validée…)
+    const pr = hooks.pristine(c, r); const pl = hooks.pristine(c, l);
+    if (pl && !pr) return r;
+    if (pr && !pl) return l;
     if (ru !== lu) return lu > ru ? l : r;
     if (pristine(c, l)) return r;
     if (pristine(c, r)) return l;
@@ -246,14 +265,24 @@ const Store = (() => {
     for (const c of ORDER) {
       const dead = out._deleted[c] || {};
       const deadKeys = new Map(Object.values(dead).filter((t) => t.key).map((t) => [t.key, t.at || 0]));
+      // suppressions volontaires (pas « Tout réinitialiser ») : un élément pré-rempli intact du même nom reste supprimé
+      const userDead = new Set();
+      Object.values(dead).forEach((t) => { if (t && !t.reset) { if (t.key) userDead.add(t.key); if (t.ref) userDead.add('ref:' + t.ref); } });
+      const killed = (x, k) => hooks.pristine(c, x) && ((k && userDead.has(k)) || userDead.has('ref:' + (x.dataKey || hooks.ref(c, x))));
       const map = new Map();
       const byKey = new Map();
-      (remoteS[c] || []).forEach((r) => { if (!dead[r.id]) { map.set(r.id, r); const k = NATURAL[c](r); if (k) byKey.set(k, r.id); } });
+      (remoteS[c] || []).forEach((r) => {
+        if (dead[r.id]) return;
+        const k = NATURAL[c](r);
+        if (killed(r, k)) return; // recréé ailleurs par erreur : on le retire
+        map.set(r.id, r); if (k) byKey.set(k, r.id);
+      });
       idMaps[c] = {};
       for (const l0 of local[c] || []) {
         if (dead[l0.id]) continue;
         const l = remap(c, l0, idMaps);
         const k = NATURAL[c](l);
+        if (killed(l, k)) continue;
         if (map.has(l.id)) { map.set(l.id, pick(map.get(l.id), l, c)); continue; }
         if (k && byKey.has(k)) {
           const rid = byKey.get(k);
@@ -358,11 +387,13 @@ const Store = (() => {
           method: op.method,
           body: op.body === undefined ? undefined : JSON.stringify(op.body),
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) { lastErr = res.status === 401 || res.status === 403 ? 'accès refusé par la base (code trop court ou règles)' : 'erreur ' + res.status; throw new Error('HTTP ' + res.status); }
+        lastErr = '';
         queue.shift();
         localStorage.setItem(LS_QUEUE, JSON.stringify(queue));
       }
     } catch (e) {
+      if (!lastErr) lastErr = 'base injoignable (réseau ou pare-feu)';
       setStatus('offline');
       setTimeout(flush, 10000);
     } finally {
@@ -410,12 +441,13 @@ const Store = (() => {
       } else {
         // Premier contact ou reconnexion : FUSION, jamais remplacement
         const remoteS = normalize(data);
-        if (hasUserData(state) && JSON.stringify(toRemote(state)) !== JSON.stringify(toRemote(remoteS))) backup('Avant synchronisation');
+        if (!ready && hasUserData(state) && JSON.stringify(toRemote(state)) !== JSON.stringify(toRemote(remoteS))) backup('Avant synchronisation');
         const merged = mergeStates(state, remoteS);
         state = merged;
         pushDiff(merged, remoteS);
       }
       cloudDaily();
+      if (!ready) { ready = true; persist(); setTimeout(() => readyFns.splice(0).forEach((fn) => fn()), 0); }
     } else {
       const [key, id, ...rest] = parts;
       if (key === 'settings') {
@@ -454,13 +486,52 @@ const Store = (() => {
     if (val === null) delete o[last]; else o[last] = val;
   }
 
+  /* Relève complète par simple requête : secours quand le temps réel est bloqué
+     (réseau d'entreprise, proxy, pare-feu…) et bouton « Synchroniser maintenant » */
+  let pulling = false;
+  async function pull() {
+    if (!sync || pulling) return false;
+    pulling = true;
+    try {
+      const res = await fetch(`${base()}.json`, { cache: 'no-store' });
+      if (!res.ok) { lastErr = res.status === 401 || res.status === 403 ? 'accès refusé par la base (code trop court ou règles)' : 'erreur ' + res.status; setStatus('offline'); return false; }
+      const data = await res.json();
+      lastRx = Date.now(); lastErr = '';
+      status = 'online';
+      applyRemote('', data);
+      flush();
+      return true;
+    } catch (e) {
+      lastErr = 'base injoignable (réseau ou pare-feu)'; setStatus('offline'); return false;
+    } finally { pulling = false; }
+  }
+  let watchdog = null; let errPull = null;
+  function startWatchdog() {
+    clearInterval(watchdog);
+    if (!sync) return;
+    setTimeout(() => { if (sync && !ready) { mode = 'rest'; pull(); } }, 6000);
+    watchdog = setInterval(() => {
+      if (!sync) return;
+      if (document.visibilityState === 'hidden') return;
+      // temps réel muet (proxy, pare-feu…) : relève toutes les 20 s
+      if (Date.now() - lastRx > (mode === 'rest' ? 15000 : 75000)) { mode = 'rest'; pull(); if (!es || es.readyState === 2) openStream(); }
+    }, 20000);
+  }
+
   function connect() {
     if (es) { es.close(); es = null; }
-    if (!sync) { setStatus('local'); return; }
+    if (!sync) { clearInterval(watchdog); setStatus('local'); return; }
     setStatus('connecting');
+    openStream();
+    startWatchdog();
+  }
+  function openStream() {
+    if (es) { es.close(); es = null; }
     es = new EventSource(`${base()}.json`);
+    es.addEventListener('keep-alive', () => { lastRx = Date.now(); mode = 'sse'; });
     const onEvt = (patchMode) => (e) => {
       const { path, data } = JSON.parse(e.data);
+      lastRx = Date.now(); mode = 'sse'; lastErr = '';
       setStatus('online');
       if (patchMode) {
         Object.entries(data || {}).forEach(([k, v]) => applyRemote(`${path}/${k}`, v));
@@ -471,7 +542,18 @@ const Store = (() => {
     es.addEventListener('patch', onEvt(true));
     es.addEventListener('cancel', () => setStatus('offline'));
     es.addEventListener('auth_revoked', () => setStatus('offline'));
-    es.onerror = () => setStatus('offline');
+    // temps réel bloqué mais relève régulière qui fonctionne : on reste « synchronisé »
+    es.onerror = () => {
+      if (mode === 'rest' && Date.now() - lastRx < 90000) return;
+      setStatus('offline');
+      // on tente aussitôt une relève classique : si elle passe, on bascule en mode relève
+      clearTimeout(errPull);
+      const check = () => {
+        if (!sync || status === 'online') return;
+        if (Date.now() - lastRx > 10000) { mode = 'rest'; pull(); } else errPull = setTimeout(check, 4000);
+      };
+      errPull = setTimeout(check, 4000);
+    };
   }
 
   function configureSync(cfg) {
@@ -481,17 +563,24 @@ const Store = (() => {
     sync = next;
     if (sync) localStorage.setItem(LS_SYNC, JSON.stringify(sync));
     else localStorage.removeItem(LS_SYNC);
-    if (!same) { queue = []; localStorage.setItem(LS_QUEUE, '[]'); }
+    if (!same) { queue = []; localStorage.setItem(LS_QUEUE, '[]'); ready = !sync; }
     connect();
   }
 
   window.addEventListener('online', () => { flush(); if (sync && status !== 'online') connect(); });
+  // retour sur l'appli (téléphone sorti de veille, onglet réaffiché) : on relève tout de suite
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && sync && Date.now() - lastRx > 30000) pull(); });
+
+  function whenReady(fn) { if (ready || !sync) fn(); else readyFns.push(fn); }
 
   return {
     get state() { return state; },
     get status() { return status; },
     get sync() { return sync; },
     get cloudBackup() { return cloudBackup; },
+    get ready() { return ready; },
+    get diag() { return { status, mode, lastRx, lastErr, pending: queue.length, ready }; },
+    whenReady, syncNow: pull, forget, setHooks: (h) => Object.assign(hooks, h),
     onChange: (fn) => listeners.push(fn),
     upsert, remove, upsertMany, removeMany, setSettings, replaceAll, mergeIn, configureSync, connect, uploadAll,
     backups: readBackups, backupNow: backup, stats, listCloudBackups, restoreCloudBackup,

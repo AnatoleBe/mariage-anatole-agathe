@@ -611,3 +611,7 @@ details.card > summary { list-style-position: inside; }
 .deleted-note .link { font-size: 13px; padding: 0; }
 .choice-hint { margin: 0 0 6px; }
 .choices { max-height: 62vh; overflow-y: auto; }
+.sync-diag { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line, #e8e4dc); display: grid; gap: 6px; }
+.sync-diag .split { gap: 10px; }
+.sync-diag .split b { text-align: right; overflow-wrap: anywhere; }
+.sync-diag p { margin: 2px 0; }

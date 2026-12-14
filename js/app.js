@@ -155,7 +155,25 @@ function renderSync() {
   const st = Store.status;
   const el = $('#sync');
   el.className = 'sync ' + st;
-  el.title = { local: 'Données sur cet appareil uniquement', connecting: 'Connexion…', online: 'Synchronisé en temps réel', offline: 'Hors ligne — sera synchronisé plus tard' }[st];
+  el.title = { local: 'Données sur cet appareil uniquement', connecting: 'Connexion…', online: Store.diag.mode === 'rest' ? 'Synchronisé (relève toutes les 20 s)' : 'Synchronisé en temps réel', offline: 'Hors ligne — sera synchronisé plus tard' }[st];
+}
+
+/* Détail de la synchronisation (Réglages) : pour vérifier qu'un appareil reçoit bien les données */
+function syncDiag() {
+  const d = Store.diag; const s = S();
+  const ago = d.lastRx ? Math.round((Date.now() - d.lastRx) / 1000) : null;
+  const agoTxt = ago === null ? 'jamais' : ago < 60 ? `il y a ${ago} s` : `il y a ${Math.round(ago / 60)} min`;
+  const code = (Store.sync || {}).code || '';
+  return `<div class="sync-diag small">
+    <div class="split"><span>Dernière réception</span><b>${agoTxt}</b></div>
+    <div class="split"><span>Mode</span><b>${d.mode === 'rest' ? 'relève toutes les 20 s' : 'temps réel'}</b></div>
+    <div class="split"><span>Modifications en attente d'envoi</span><b>${d.pending}</b></div>
+    <div class="split"><span>Code utilisé</span><b>${esc(code.slice(0, 4))}…${esc(code.slice(-3))} (${code.length} caractères)</b></div>
+    <div class="split"><span>Sur cet appareil</span><b>${s.tasks.filter((t) => t.status === 'done').length} étapes validées · ${s.venues.length} lieux · ${Object.keys((s._deleted && s._deleted.venues) || {}).length} suppressions de lieux</b></div>
+    ${d.lastErr ? `<p class="late">⚠️ ${esc(d.lastErr)}</p>` : ''}
+    <p class="muted">Les chiffres doivent être les mêmes sur tous vos appareils. Sinon, vérifiez que le code est identique partout.</p>
+    <button class="btn light full" data-a="sync-now">🔄 Synchroniser maintenant</button>
+  </div>`;
 }
 
 /* ---------- Accueil / tableau de bord ---------- */
@@ -258,8 +276,8 @@ function applyChecklistUpdates() {
     const t = tasks.find((x) => lowT(x.title) === lowT(a.title));
     if (t && num(t.months) === a.from) adj.push({ ...t, months: a.to, why: t.why || a.why });
   });
-  if (add.length) Store.upsertMany('tasks', add);
-  if (adj.length) Store.upsertMany('tasks', adj);
+  if (add.length) Store.upsertMany('tasks', add, { seed: true });
+  if (adj.length && Store.ready) Store.upsertMany('tasks', adj);
   if (add.length) setTimeout(() => toast(`${add.length} nouvelles étapes ajoutées au rétroplanning`), 600);
 }
 
@@ -1089,6 +1107,7 @@ function viewSettings() {
     ${Store.sync ? `<button class="btn light full" data-a="share-link" data-p="couple">${icon('share')} Lien pour mon/ma partenaire</button>
     <button class="btn light full" data-a="share-link" data-p="family">${icon('share')} Lien pour la famille</button>` : ''}
     <p class="small muted">État : <b>${$('#sync').title}</b></p>
+    ${Store.sync ? syncDiag() : ''}
   </div>
 
   <h2 class="h">Accès de la famille</h2>
@@ -1334,6 +1353,12 @@ const ACTIONS = {
   },
   'edit-note': (d) => noteForm(find('notes', d.id)),
   'edit-settings': settingsForm,
+  'sync-now': async () => {
+    toast('Synchronisation…');
+    const ok = await Store.syncNow();
+    toast(ok ? 'Synchronisé ✓' : 'Échec : ' + (Store.diag.lastErr || 'base injoignable'));
+    render();
+  },
   'sync-off': () => { if (confirm('Désactiver la synchronisation sur cet appareil ?')) { Store.configureSync(null); render(); } },
   'share-link': (d) => {
     const p = d.p === 'family' ? 'family' : 'couple';
@@ -1451,6 +1476,42 @@ Store.onChange((fromRemote) => {
   render();
 });
 
+/* ---------- Règles de synchronisation propres à l'appli ----------
+ * Un élément pré-rempli (étape du rétroplanning, élément de module, lieu de la liste) resté intact
+ * ne doit jamais l'emporter sur une saisie faite sur un autre appareil, ni ressusciter un élément supprimé. */
+let SEED_INDEX = null;
+function seedIndex() {
+  if (SEED_INDEX) return SEED_INDEX;
+  const lowT = (x) => String(x || '').trim().toLowerCase();
+  const da = (x) => (typeof deaccent === 'function' ? deaccent(x) : lowT(x));
+  SEED_INDEX = {
+    titles: new Set([...DEFAULT_TASKS.map(([t]) => lowT(t)), ...(typeof EXTRA_TASKS === 'undefined' ? [] : EXTRA_TASKS.map((t) => lowT(t.title)))]),
+    items: new Set(typeof EXTRA_MODULES === 'undefined' ? [] : EXTRA_MODULES.flatMap((m) => m.items.map((i) => i.id))),
+    venues: new Map(typeof VENUES_DATA === 'undefined' ? [] : VENUES_DATA.map((v) => [da(v.name), v])),
+    da, lowT,
+  };
+  return SEED_INDEX;
+}
+function seedRef(c, x) {
+  if (c !== 'venues' || !x) return '';
+  const ix = seedIndex(); const k = ix.da(x.name);
+  return ix.venues.has(k) ? k : '';
+}
+function pristineSeed(c, x) {
+  if (!x) return false;
+  const ix = seedIndex();
+  if (c === 'tasks') return ix.titles.has(ix.lowT(x.title)) && (!x.status || x.status === 'todo') && !x.notes && (!x.who || x.who === 'both')
+    && !x.dueDate && !toList(x.subtasks).length && !toList(x.dependsOn).length;
+  if (c === 'items') return ix.items.has(x.id) && (!x.status || x.status === 'todo') && !x.who && !x.due && !x.amount && !x.link && !x.notes;
+  if (c === 'venues') {
+    const d = ix.venues.get(x.dataKey || ix.da(x.name));
+    const scored = x.scores && Object.values(x.scores).some((p) => p && Object.values(p).some(Boolean));
+    return !!d && (!x.status || x.status === 'toVisit') && !scored && (x.notes || '') === (d.notes || '') && (x.feel || '') === (d.feel || '');
+  }
+  return false;
+}
+const toList = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []);
+
 /* ---------- Démarrage ---------- */
 window.addEventListener('DOMContentLoaded', function init() {
   const h = location.hash.slice(1);
@@ -1465,10 +1526,13 @@ window.addEventListener('DOMContentLoaded', function init() {
     ui.route = 'home';
   } else if (h.startsWith('mod:')) { ui.mod = h.slice(4); ui.route = 'mod'; } else if (VIEWS[h]) ui.route = h;
   history.replaceState(null, '', '#' + (ui.route === 'mod' ? 'mod:' + ui.mod : ui.route));
+  Store.setHooks({ pristine: pristineSeed, ref: seedRef });
   Store.connect();
   applyChecklistUpdates();
   applyModuleUpdates();
   applyDayofUpdates();
+  // éléments pré-remplis : de nouveau une fois les données partagées reçues (jamais avant)
+  if (Store.sync) Store.whenReady(() => { applyChecklistUpdates(); applyModuleUpdates(); applyDayofUpdates(); render(); });
   setTimeout(notifyToday, 3000);
   render();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

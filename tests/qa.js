@@ -161,6 +161,27 @@ window.QA = (() => {
       document.querySelector(`#sheet [data-pick="${deaccent(v.name)}"]`).click();
       ok(S_().venues.some((x) => deaccent(x.name) === deaccent(v.name)), 'restauration du lieu impossible');
     });
+    await step('fusion synchro', () => {
+      const st = JSON.parse(JSON.stringify(Store.state));
+      // étape validée sur un appareil, restée « à faire » (pré-remplie, plus récente) sur l'autre
+      const task = st.tasks.find((t) => t.id.startsWith('x'));
+      const local = { ...st, tasks: st.tasks.map((t) => (t.id === task.id ? { ...t, status: 'todo', done: false, _u: Date.now() + 1000 } : t)) };
+      const remoteS = { ...st, tasks: st.tasks.map((t) => (t.id === task.id ? { ...t, status: 'done', done: true, _u: 5 } : t)) };
+      ok(Store._merge(local, remoteS).tasks.find((t) => t.id === task.id).status === 'done', 'une étape validée est écrasée par la version pré-remplie');
+      ok(Store._merge(remoteS, local).tasks.find((t) => t.id === task.id).status === 'done', 'une étape validée est écrasée (sens inverse)');
+      // lieu supprimé sur un appareil, importé (non modifié) plus tard sur l'autre
+      const d = VENUES_DATA[0];
+      const imp = { ...st, venues: [{ ...d, id: 'zz1', status: 'toVisit', _u: Date.now() + 5000 }] };
+      const del = { ...st, venues: [], _deleted: { ...st._deleted, venues: { abc: { at: 10, key: d.name.trim().toLowerCase() } } } };
+      ok(!Store._merge(imp, del).venues.length, 'un lieu supprimé ressuscite à la synchro');
+      ok(!Store._merge(del, imp).venues.length, 'un lieu supprimé ressuscite à la synchro (sens inverse)');
+      // mais un lieu noté par l'autre appareil après la suppression est conservé
+      const rated = { ...st, venues: [{ ...d, id: 'zz2', status: 'fav', _u: Date.now() + 5000 }] };
+      ok(Store._merge(rated, del).venues.length === 1, 'un lieu retravaillé après suppression est perdu');
+      // après « Tout réinitialiser », la liste peut être réimportée
+      const reset = { ...del, _deleted: { venues: { abc: { at: 10, key: d.name.trim().toLowerCase(), reset: true } } } };
+      ok(Store._merge({ ...imp, _deleted: reset._deleted }, reset).venues.length === 1, 'réimport impossible après réinitialisation');
+    });
     await step('modules', () => { ok(S_().modules.length >= 35, 'modules manquants'); go('mod:' + S_().modules[0].id); pickStatus('items', S_().items[0].id); document.querySelector('#sheet [data-pick="done"]').click(); ok(find('items', S_().items[0].id).status === 'done', 'élément de module non validé'); });
 
     window.confirm = oc; window.prompt = op; window.open = oo; window.print = opr;

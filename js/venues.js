@@ -50,11 +50,12 @@ function venueDataSplit() {
   return { missing, deleted };
 }
 function missingVenueData() { return venueDataSplit().missing; }
-const fromData = (v) => ({ ...v, id: uid(), dataKey: deaccent(v.name), status: v.status || 'toVisit' });
+/* identifiant fixe par lieu : le même lieu importé sur deux appareils ne fait qu'un */
+const fromData = (v) => ({ ...v, id: 'v' + simpleHash(deaccent(v.name)), dataKey: deaccent(v.name), status: v.status || 'toVisit' });
 function importVenueData() {
   const todo = missingVenueData();
   if (!todo.length) return;
-  Store.upsertMany('venues', todo.map(fromData));
+  Store.upsertMany('venues', todo.map(fromData), { seed: true });
   toast(`${todo.length} lieu${todo.length > 1 ? 'x' : ''} ajouté${todo.length > 1 ? 's' : ''}`);
 }
 function restoreDeletedVenues() {
@@ -67,6 +68,8 @@ function restoreDeletedVenues() {
     onPick: (k) => {
       const v = deleted.find((x) => deaccent(x.name) === k);
       if (!v) return;
+      const vk = deaccent(v.name);
+      Store.forget('venues', (t) => t.ref === vk || deaccent(t.key || '') === vk);
       Store.upsert('venues', fromData(v));
       toast(`${v.name} est de retour dans la liste`);
     },

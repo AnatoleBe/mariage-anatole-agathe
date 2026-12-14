@@ -24,8 +24,8 @@ function applyModuleUpdates(force = false) {
       newItems.push({ id: it.id, module: mod.id, title: it.title, status: 'todo', who: '', due: '', amount: '', link: '', notes: '', vis: mod.vis || 'all' });
     });
   });
-  if (newMods.length) Store.upsertMany('modules', newMods);
-  if (newItems.length) Store.upsertMany('items', newItems);
+  if (newMods.length) Store.upsertMany('modules', newMods, { seed: true });
+  if (newItems.length) Store.upsertMany('items', newItems, { seed: true });
   if (newMods.length) setTimeout(() => toast(`${newMods.length} modules ajoutés (Plus → modules)`), 1400);
 }
 
@@ -45,7 +45,7 @@ function applyDayofUpdates(force = false) {
   const have = new Set(st.dayof.map((x) => lowx(x.title)));
   const add = EXTRA_DAYOF.map(([time, title, place]) => ({ id: 'dx' + simpleHash(title), time, title, place, who: '', notes: '', pub: false }))
     .filter((x) => !have.has(lowx(x.title)) && (force || !dead[x.id]) && !st.dayof.some((d) => d.id === x.id));
-  if (add.length) Store.upsertMany('dayof', add);
+  if (add.length) Store.upsertMany('dayof', add, { seed: true });
 }
 function simpleHash(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); }
 
