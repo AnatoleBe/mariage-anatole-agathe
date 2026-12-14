@@ -838,7 +838,7 @@ function viewSettings() {
   <div class="card">
     <p class="small muted">Connectez l'appli à une base Firebase gratuite (voir le README) : toutes les personnes qui ont le lien voient les modifications instantanément.</p>
     <form data-f="sync" class="form">
-      <label>URL de la base Firebase<input name="url" type="url" placeholder="https://xxx-default-rtdb.europe-west1.firebasedatabase.app" value="${esc(sy.url || '')}"></label>
+      <label>URL de la base Firebase<input name="url" type="url" placeholder="https://xxx-default-rtdb.europe-west1.firebasedatabase.app" value="${esc(sy.url || 'https://mariage-52fd8-default-rtdb.europe-west1.firebasedatabase.app')}"></label>
       <label>Code secret du mariage<input name="code" placeholder="ex. anna-tom-2027-k8f2x9" value="${esc(sy.code || '')}"></label>
       <div class="row-btns">
         <button class="btn">${Store.sync ? 'Mettre à jour' : 'Activer la synchro'}</button>
