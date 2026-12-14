@@ -146,6 +146,21 @@ window.QA = (() => {
     await step('vue famille', () => { ACTIONS['preview-family'](); ok(document.querySelector('.tabbar [data-go="budget"]').hidden, 'budget visible en vue famille'); ACTIONS['preview-off'](); });
     await step('commentaire', () => { taskForm(S_().tasks[1]); document.querySelector('[data-cinput]').value = 'ok'; sendComment(); ok(S_().comments.length >= 2, 'commentaire non envoyé'); closeSheet(); });
     await step('sauvegarde', () => { Store.backupNow('test'); ok(Store.backups().length > 0, 'aucune sauvegarde'); });
+    await step('lieu supprimé non reproposé', async () => {
+      const before = missingVenueData().length;
+      const v = S_().venues.find((x) => VENUES_DATA.some((d) => deaccent(d.name) === deaccent(x.name)));
+      Store.remove('venues', v.id);
+      ok(missingVenueData().length === before, 'un lieu supprimé revient dans « lieux à ajouter »');
+      ok(venueDataSplit().deleted.some((d) => deaccent(d.name) === deaccent(v.name)), 'lieu supprimé absent de la liste « Revoir »');
+      go('venues'); ok(!!document.querySelector('[data-a="restore-venues"]'), 'lien « Revoir » absent');
+      importVenueData(); ok(!S_().venues.some((x) => deaccent(x.name) === deaccent(v.name)), 'l\'import a recréé le lieu supprimé');
+      const renamed = S_().venues.find((x) => x.dataKey && x.id !== v.id);
+      const orig = renamed.name; Store.upsert('venues', { ...renamed, name: orig + ' (renommé)' }); Store.remove('venues', renamed.id);
+      ok(!missingVenueData().some((d) => deaccent(d.name) === deaccent(orig)), 'lieu renommé puis supprimé reproposé');
+      ACTIONS['restore-venues'](); await new Promise((r) => setTimeout(r, 50));
+      document.querySelector(`#sheet [data-pick="${deaccent(v.name)}"]`).click();
+      ok(S_().venues.some((x) => deaccent(x.name) === deaccent(v.name)), 'restauration du lieu impossible');
+    });
     await step('modules', () => { ok(S_().modules.length >= 35, 'modules manquants'); go('mod:' + S_().modules[0].id); pickStatus('items', S_().items[0].id); document.querySelector('#sheet [data-pick="done"]').click(); ok(find('items', S_().items[0].id).status === 'done', 'élément de module non validé'); });
 
     window.confirm = oc; window.prompt = op; window.open = oo; window.print = opr;

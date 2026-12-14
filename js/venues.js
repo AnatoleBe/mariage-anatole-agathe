@@ -25,17 +25,53 @@ ui.venues.dept = ui.venues.dept || '';
 ui.venues.sort = ui.venues.sort || 'feel';
 ui.venues.q = ui.venues.q || '';
 
-/* Lieux de la liste fournie (Excel + recherche) qui ne sont pas encore dans l'appli */
-function missingVenueData() {
-  if (typeof VENUES_DATA === 'undefined') return [];
-  const have = new Set(S().venues.map((v) => deaccent(v.name)));
-  return VENUES_DATA.filter((v) => !have.has(deaccent(v.name)));
+/* Lieux de la liste fournie (Excel + recherche) qui ne sont pas encore dans l'appli.
+   Un lieu supprimé à la main n'est plus jamais reproposé (trace de suppression synchronisée). */
+function deletedVenueKeys() {
+  const keys = new Set();
+  Object.values((S()._deleted && S()._deleted.venues) || {}).forEach((t) => {
+    if (!t || t.reset) return; // « Tout réinitialiser » : la liste peut être reproposée
+    if (t.key) keys.add(deaccent(t.key));
+    if (t.ref) keys.add(t.ref);
+  });
+  return keys;
 }
+function venueDataSplit() {
+  if (typeof VENUES_DATA === 'undefined') return { missing: [], deleted: [] };
+  const have = new Set();
+  S().venues.forEach((v) => { have.add(deaccent(v.name)); if (v.dataKey) have.add(v.dataKey); });
+  const dead = deletedVenueKeys();
+  const missing = []; const deleted = [];
+  VENUES_DATA.forEach((v) => {
+    const k = deaccent(v.name);
+    if (have.has(k)) return;
+    (dead.has(k) ? deleted : missing).push(v);
+  });
+  return { missing, deleted };
+}
+function missingVenueData() { return venueDataSplit().missing; }
+const fromData = (v) => ({ ...v, id: uid(), dataKey: deaccent(v.name), status: v.status || 'toVisit' });
 function importVenueData() {
   const todo = missingVenueData();
   if (!todo.length) return;
-  Store.upsertMany('venues', todo.map((v) => ({ ...v, id: uid(), status: v.status || 'toVisit' })));
-  toast(`${todo.length} lieux ajoutés`);
+  Store.upsertMany('venues', todo.map(fromData));
+  toast(`${todo.length} lieu${todo.length > 1 ? 'x' : ''} ajouté${todo.length > 1 ? 's' : ''}`);
+}
+function restoreDeletedVenues() {
+  const { deleted } = venueDataSplit();
+  if (!deleted.length) return;
+  openChoice({
+    title: `${deleted.length} lieu${deleted.length > 1 ? 'x' : ''} supprimé${deleted.length > 1 ? 's' : ''}`,
+    hint: 'Ils ne sont plus proposés dans « Lieux à ajouter ». Touchez un lieu pour le remettre dans la liste.',
+    options: deleted.sort((a, b) => a.name.localeCompare(b.name)).map((v) => [deaccent(v.name), v.name + (v.city ? ' · ' + v.city : '')]),
+    onPick: (k) => {
+      const v = deleted.find((x) => deaccent(x.name) === k);
+      if (!v) return;
+      Store.upsert('venues', fromData(v));
+      toast(`${v.name} est de retour dans la liste`);
+    },
+    dots: false,
+  });
 }
 
 function venueCard(v, rank) {
@@ -75,7 +111,7 @@ function venueCard(v, rank) {
 
 function viewVenues() {
   const f = ui.venues; const all = S().venues;
-  const missing = missingVenueData();
+  const { missing, deleted } = venueDataSplit();
   let list = [...all];
   if (f.feel !== 'all') list = list.filter((v) => (v.feel || '') === f.feel);
   if (f.dept) list = list.filter((v) => v.dept === f.dept);
@@ -93,6 +129,7 @@ function viewVenues() {
   ${missing.length ? `<div class="card import-card"><div><b>📥 ${missing.length} lieu${missing.length > 1 ? 'x' : ''} à ajouter</b>
     <small class="muted">Votre liste Excel et les lieux trouvés par la recherche (piscine, environ 150 personnes, moins de 100 km de Vedène).</small></div>
     <button class="btn" data-a="import-venues">Ajouter</button></div>` : ''}
+  ${deleted.length ? `<p class="muted small deleted-note">🗑 ${deleted.length} lieu${deleted.length > 1 ? 'x' : ''} supprimé${deleted.length > 1 ? 's' : ''} : plus jamais reproposé${deleted.length > 1 ? 's' : ''}. <button class="link" data-a="restore-venues">Revoir</button></p>` : ''}
   <details class="card mini fold"><summary>Les questions à poser lors de la visite</summary>
     <ul class="qlist">${REF.venueQuestions.map((q) => `<li>${esc(q)}</li>`).join('')}</ul></details>`;
 
@@ -239,6 +276,7 @@ Object.assign(ACTIONS, {
   vmode: (d) => { ui.venues.mode = d.v; render(); },
   vfeel: (d) => { ui.venues.feel = d.v; render(); },
   'import-venues': importVenueData,
+  'restore-venues': restoreDeletedVenues,
   'edit-venue': (d) => venueForm(find('venues', d.id)),
   'rate-venue': (d) => rateForm(find('venues', d.id)),
 });

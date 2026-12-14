@@ -132,6 +132,7 @@ const Store = (() => {
 
   function tomb(col, item) {
     const t = { at: Date.now(), key: NATURAL[col] ? NATURAL[col](item) || '' : '' };
+    if (item.dataKey) t.ref = item.dataKey; // élément venu d'une liste fournie : ne plus le reproposer
     (state._deleted[col] = state._deleted[col] || {})[item.id] = t;
     remote('PUT', `_deleted/${col}/${item.id}`, t);
   }
@@ -179,7 +180,7 @@ const Store = (() => {
     const old = state;
     state = normalize(data);
     COLLECTIONS.forEach((c) => old[c].forEach((it) => {
-      if (!state[c].some((x) => x.id === it.id)) (state._deleted[c] = state._deleted[c] || {})[it.id] = { at: Date.now(), key: NATURAL[c] ? NATURAL[c](it) || '' : '' };
+      if (!state[c].some((x) => x.id === it.id)) (state._deleted[c] = state._deleted[c] || {})[it.id] = { at: Date.now(), key: NATURAL[c] ? NATURAL[c](it) || '' : '', reset: true };
     }));
     persist(); emit(false);
     if (sync) uploadAll();

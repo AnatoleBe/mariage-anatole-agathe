@@ -1261,12 +1261,12 @@ function openForm({ title, fields, value = {}, onSave, onDelete, extra, extras =
   if (first && !value[fields[0].k]) setTimeout(() => first.focus(), 250);
 }
 
-function openChoice({ title, options, current, onPick, dots = true }) {
+function openChoice({ title, options, current, onPick, dots = true, hint = '' }) {
   const sheet = $('#sheet');
   sheetGen++;
   sheet.innerHTML = `<div class="sheet-bg" data-close></div>
     <div class="sheet-panel"><div class="sheet-head"><span class="spacer"></span><h3>${esc(title)}</h3><button class="link" data-close>Fermer</button></div>
-    <div class="choices">${options.map(([k, l]) => `<button class="choice ${k === current ? 'on' : ''}" data-pick="${esc(k)}">${dots ? `<i class="dot st-${k}"></i>` : ''}${esc(l)}</button>`).join('')}</div></div>`;
+    ${hint ? `<p class="muted small choice-hint">${esc(hint)}</p>` : ''}<div class="choices">${options.map(([k, l]) => `<button class="choice ${k === current ? 'on' : ''}" data-pick="${esc(k)}">${dots ? `<i class="dot st-${k}"></i>` : ''}${esc(l)}</button>`).join('')}</div></div>`;
   sheet.hidden = false;
   requestAnimationFrame(() => sheet.classList.add('open'));
   sheet.onclick = (e) => {
